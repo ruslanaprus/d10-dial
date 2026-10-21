@@ -76,11 +76,11 @@
 <style>
   .dial-object { width: min(100%, 570px); margin: 0 auto; filter: drop-shadow(0 13px 15px var(--dial-shadow)); }
   .decimal-dial { display: block; width: 100%; height: auto; }
-  .inscription { font: 10px Georgia, serif; fill: var(--ink); }
-  .bottom-inscription { font-size: 8px; }
-  .scale-number { font: 9px var(--mono); fill: var(--muted); }
-  .hour-number { font: 35px Georgia, serif; fill: var(--ink); }
-  .reference-number { font: 8px var(--mono); fill: var(--dial-tick); }
-  .dial-signature { font: 19px Georgia, serif; fill: var(--ink); }
-  .dial-subtitle { font: 6px var(--sans); fill: var(--muted); }
+  .inscription { font: 11px Georgia, serif; fill: var(--ink); }
+  .bottom-inscription { font-size: 9px; }
+  .scale-number { font: 11px var(--mono); fill: var(--muted); }
+  .hour-number { font: 38px Georgia, serif; fill: var(--ink); }
+  .reference-number { font: 10px var(--mono); fill: var(--dial-tick); }
+  .dial-signature { font: 20px Georgia, serif; fill: var(--ink); }
+  .dial-subtitle { font: 8px var(--sans); fill: var(--muted); }
 </style>
