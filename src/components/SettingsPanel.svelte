@@ -39,7 +39,7 @@
   </div>
 
   <div class="setting-section mode-section">
-    <div class="setting-label"><span>Timekeeping</span><span class="tiny-label">PRECISION</span></div>
+    <div class="setting-label"><span>Timekeeping</span></div>
     <div class="segmented" role="group" aria-label="Timekeeping mode">
       <button class:active={settings.mode === 'classic'} aria-pressed={settings.mode === 'classic'} onclick={() => settings.mode = 'classic'}>Classic 24h</button>
       <button class:active={settings.mode === 'civil'} aria-pressed={settings.mode === 'civil'} onclick={() => settings.mode = 'civil'}>Civil day</button>
@@ -56,5 +56,4 @@
     <div class="toggle-row"><div><span class="metric-icon">ks</span><span>Metric readout</span></div><button class="switch" class:on={settings.metric} role="switch" aria-label="Metric readout" aria-checked={settings.metric} onclick={() => settings.metric = !settings.metric}><span></span></button></div>
   </div>
   <button class="reset-button" onclick={onReset}><Icon name="reset" size={13} />Reset preferences</button>
-  <div class="settings-note"><Icon name="leaf" size={16} /><span>Saved on this device. Made to feel like you.</span></div>
 </aside>

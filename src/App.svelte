@@ -18,7 +18,6 @@
   let systemDark = $state(false);
   let offlineReady = $state(false);
   let updateReady = $state(false);
-  let online = $state(navigator.onLine);
   let focused = $state(false);
   let modal = $state<'install' | 'timezone' | null>(null);
   let dialog: HTMLDialogElement;
@@ -33,7 +32,8 @@
   let smooth = $derived(settings.motion === 'smooth' && !systemReduced);
   let dark = $derived(settings.appearance === 'dark' || (settings.appearance === 'system' && systemDark));
   let zone = $derived(settings.zone === 'local' ? deviceZone : settings.zone);
-  let zoneName = $derived(zone.split('/').pop()?.replaceAll('_', ' ') ?? zone);
+  const displayZone = (value: string) => value.replace(/^Europe\/Kiev$/, 'Europe/Kyiv').replaceAll('_', ' ');
+  let zoneName = $derived(displayZone(zone).split('/').pop() ?? zone);
   let dayPercent = $derived((model.fraction * 100).toFixed(1));
 
   $effect(() => {
@@ -118,14 +118,11 @@
       fraction = smooth ? model.fraction : model.decimalSecond / 100_000;
       if (smooth) frame = requestAnimationFrame(animate);
     };
-    const connectivity = () => online = navigator.onLine;
     const beforeInstall = (event: Event) => { event.preventDefault(); installEvent = event as InstallEvent; };
     const didInstall = () => { installed = true; installEvent = null; modal = null; };
     const escapeFocus = (event: KeyboardEvent) => { if (event.key === 'Escape' && focused) focused = false; };
     document.addEventListener('visibilitychange', refresh);
     document.addEventListener('keydown', escapeFocus);
-    window.addEventListener('online', connectivity);
-    window.addEventListener('offline', connectivity);
     window.addEventListener('beforeinstallprompt', beforeInstall);
     window.addEventListener('appinstalled', didInstall);
     reduced.addEventListener('change', preferences);
@@ -142,8 +139,6 @@
       clearTimeout(timer); cancelAnimationFrame(frame);
       document.removeEventListener('visibilitychange', refresh);
       document.removeEventListener('keydown', escapeFocus);
-      window.removeEventListener('online', connectivity);
-      window.removeEventListener('offline', connectivity);
       window.removeEventListener('beforeinstallprompt', beforeInstall);
       window.removeEventListener('appinstalled', didInstall);
       reduced.removeEventListener('change', preferences);
@@ -160,13 +155,12 @@
   <a class="skip-link" href="#clock">Skip to clock</a>
   <header class="site-header">
     <a class="wordmark" href="#clock" aria-label="D10 home"><span class="brand-symbol">d<span>10</span><i></i></span><span class="brand-divider"></span><span class="brand-caption">A DAILY<br />INSTRUMENT</span></a>
-    <div class="header-actions"><span class="local-first"><span class="status-dot"></span>On your time.</span><button class="install-button" onclick={install}><Icon name={installed ? 'check' : 'download'} size={15} /><span>{installed ? 'App installed' : 'Install app'}</span></button></div>
+    <button class="install-button" onclick={install}><Icon name={installed ? 'check' : 'download'} size={15} /><span>{installed ? 'App installed' : 'Install app'}</span></button>
   </header>
 
   <main>
     <div class="intro">
       <div><p class="eyebrow intro-eyebrow"><span></span>LOCAL TIME, REIMAGINED</p><h1>A different measure of time<span>.</span></h1></div>
-      <p class="intro-note">The familiar day. A new perspective.<br />Take a moment. Make it yours.</p>
     </div>
 
     <div class="workspace">
@@ -188,14 +182,13 @@
             {#if settings.metric}<div class="readout-card"><div class="readout-card-label"><span class="metric-icon">ks</span><span>METRIC TIME</span></div><div class="secondary-time" data-testid="metric-time">{model.kiloseconds.toFixed(3)}<span class="unit">ks</span></div><span class="readout-footnote">Kiloseconds since local midnight</span></div>{/if}
           </div>
         {/if}
-        <div class="date-line"><span class="date-diamond">◇</span>{model.dateLabel}<span class="date-diamond">◇</span></div>
       </section>
 
       <div class="customize-column"><SettingsPanel bind:settings {systemReduced} onSound={toggleSound} onReset={() => settings = { ...defaults }} /><div class="companion-note">{#if settings.mascot}<Cat size={37} />{/if}<p>{settings.mascot ? 'No hurry. I’m right here.' : 'A small pause in a busy world.'}<span>A little less rush. A little more now.</span></p></div></div>
     </div>
+    <div class="date-line"><span class="date-diamond">◇</span>{model.dateLabel}<span class="date-diamond">◇</span></div>
   </main>
 
-  <footer class="site-footer"><span><span class="footer-mark">d10</span>A quieter kind of clock.</span><span class="offline-status"><span class="status-dot" class:pending={!offlineReady}></span>{offlineReady ? online ? 'Ready to wander offline' : 'Offline. Still on time.' : import.meta.env.DEV ? 'Local development preview' : 'Preparing offline access…'}</span><span class="footer-right">Your device. Your time. Your pace.</span></footer>
   {#if updateReady}<div class="update-toast" role="status">A fresh version is ready.<button onclick={() => updateWorker?.(true)}>Update app<Icon name="arrow" size={14} /></button></div>{/if}
 </div>
 
@@ -204,7 +197,7 @@
     <button class="dialog-close icon-button" aria-label="Close dialog" onclick={() => modal = null}><Icon name="close" /></button>
     {#if modal === 'timezone'}
       <p class="eyebrow">WHERE YOUR DAY BEGINS</p><h2 id="dialog-title">Set your timezone.</h2><p>The dial and both readouts follow this timezone.</p>
-      <label for="timezone">Timezone</label><select id="timezone" bind:value={zoneDraft}>{#each [...new Set([...zones, settings.zone])] as tz}<option value={tz}>{tz === 'local' ? `Automatic · ${resolveZone()}` : tz.replaceAll('_', ' ')}</option>{/each}</select>
+      <label for="timezone">Timezone</label><select id="timezone" bind:value={zoneDraft}>{#each [...new Set([...zones, settings.zone])] as tz}<option value={tz}>{tz === 'local' ? `Automatic · ${displayZone(resolveZone())}` : displayZone(tz)}</option>{/each}</select>
       <button class="primary-button" onclick={() => { settings.zone = zoneDraft; modal = null; }}>Use this timezone<Icon name="arrow" size={17} /></button>
     {:else}
       <p class="eyebrow">A CLOCK TO KEEP</p><h2 id="dialog-title">Make yourself at home.</h2>

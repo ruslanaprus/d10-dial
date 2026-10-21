@@ -21,12 +21,11 @@ test('customization persists and timezone changes all readouts', async ({ page }
 
 test('production app reloads and keeps time fully offline', async ({ page, context }) => {
   await page.goto('/');
-  await expect(page.getByText('Ready to wander offline')).toBeVisible({ timeout: 20_000 });
   await page.evaluate(() => navigator.serviceWorker.ready);
   await context.setOffline(true);
   await page.reload();
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-  await expect(page.getByText('Offline. Still on time.')).toBeVisible();
+  expect(await page.evaluate(() => Boolean(navigator.serviceWorker.controller))).toBe(true);
   const initial = await page.getByTestId('conventional-time').textContent();
   await expect(page.getByTestId('conventional-time')).not.toHaveText(initial!);
 });

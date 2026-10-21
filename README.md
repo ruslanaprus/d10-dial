@@ -18,7 +18,7 @@ pnpm build
 pnpm preview
 ```
 
-Open the printed localhost URL. Wait for “Ready to wander offline” before disconnecting. Service workers are enabled in the production build, not the development server. Hosting must use HTTPS; localhost is also supported. Nothing has been deployed.
+Open the printed localhost URL. Under “Install app”, wait for “Your clock is cached and ready for offline use” before disconnecting. Service workers are enabled in the production build, not the development server. Hosting must use HTTPS; localhost is also supported. Nothing has been deployed.
 
 ## The draft
 
