@@ -9,14 +9,16 @@ test('customization persists and timezone changes all readouts', async ({ page }
   await page.getByRole('button', { name: 'Use this timezone' }).click();
   await expect(page.getByTestId('conventional-time')).toContainText('21:00:');
   await expect(page.getByTestId('metric-time')).toContainText('75.600');
+  await page.getByRole('button', { name: 'Clock settings' }).click();
   await page.getByRole('button', { name: 'Dark', exact: true }).click();
   await page.getByRole('button', { name: 'Botanical', exact: true }).click();
   await page.getByRole('button', { name: 'Civil day', exact: true }).click();
   await page.reload();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   await expect(page.locator('html')).toHaveAttribute('data-palette', 'forest');
-  await expect(page.getByRole('button', { name: 'Civil day', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByRole('button', { name: 'Select timezone' })).toContainText('Tokyo');
+  await page.getByRole('button', { name: 'Clock settings' }).click();
+  await expect(page.getByRole('button', { name: 'Civil day', exact: true })).toHaveAttribute('aria-pressed', 'true');
 });
 
 test('production app reloads and keeps time fully offline', async ({ page, context }) => {
@@ -34,13 +36,15 @@ test('reduced motion, focus mode and small screens remain usable', async ({ page
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/');
+  await page.getByRole('button', { name: 'Clock settings' }).click();
   await expect(page.getByRole('switch', { name: 'Smooth motion' })).toBeDisabled();
   await expect(page.getByRole('switch', { name: 'Smooth motion' })).toHaveAttribute('aria-checked', 'false');
+  await page.getByRole('button', { name: 'Done' }).click();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
   await page.getByRole('button', { name: 'Enter focus mode' }).click();
-  await expect(page.getByRole('heading', { name: 'Make time your own.' })).not.toBeVisible();
+  await expect(page.getByRole('button', { name: 'Clock settings' })).not.toBeVisible();
   await page.keyboard.press('Escape');
-  await expect(page.getByRole('heading', { name: 'Make time your own.' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Clock settings' })).toBeVisible();
 });
 
 test('Escape dismisses the timezone dialog before leaving focus mode', async ({ page }) => {
@@ -90,7 +94,10 @@ test.describe('clock synchronization', () => {
     await page.getByRole('button', { name: 'Select timezone' }).click();
     await page.getByLabel('Timezone', { exact: true }).selectOption('America/New_York');
     await page.getByRole('button', { name: 'Use this timezone' }).click();
+    await page.getByRole('button', { name: 'Clock settings' }).click();
     await page.getByRole('button', { name: 'Civil day', exact: true }).click();
+    await page.getByRole('button', { name: 'Done' }).click();
+    await expect(page.locator('#inner')).toHaveCount(0);
     await expect.poll(periods).toEqual([82_800_000, 8_280_000, 82_800]);
     await expect(page.locator('.digital-readout')).toHaveText('5:00:00');
     const hourHand = page.locator('.hand').first();

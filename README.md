@@ -1,6 +1,6 @@
 # D10 Dial
 
-A personal decimal clock, inspired by the engraved detail of a paper instrument. Built with Svelte 5, TypeScript, Vite, SVG, CSS custom properties, and `vite-plugin-pwa`. Browser, phone home screen, and desktop-installed PWA share one small, static application. No backend or account is required.
+A personal decimal clock with ten interchangeable designs and four layouts. Built with Svelte 5, TypeScript, Vite, SVG, CSS custom properties, and `vite-plugin-pwa`. Browser, phone home screen, and desktop-installed PWA share one small, static application. No backend or account is required.
 
 ## Run locally
 
@@ -11,26 +11,41 @@ pnpm install
 pnpm dev
 ```
 
-For installation and offline use, run the production build:
+For installation and offline use, run the production build.
 
 ```sh
 pnpm build
 pnpm preview
 ```
 
-Open the printed localhost URL. Under “Install app”, wait for “Your clock is cached and ready for offline use” before disconnecting. Service workers are enabled in the production build, not the development server. Hosting must use HTTPS; localhost is also supported. Nothing has been deployed.
+Open the printed localhost URL. Select **Clock settings → Install app** for installation options. The production build caches all ten designs and their artwork on first load. Service workers require HTTPS or localhost and are disabled on the development server.
 
-## The draft
+## Using D10
 
-- Responsive SVG dial with 100 outer ticks, 10 decimal hours, conventional reference ring, three moving hands, and an optional cat medallion.
-- Decimal readout, conventional 24-hour time, and real elapsed kiloseconds since midnight.
-- Device timezone by default; an IANA timezone picker changes all readouts together.
-- Terracotta, Botanical, and Blueprint palettes; light, dark, and system appearance.
-- Smooth or stepped movement, system reduced-motion support, optional synthesized sound ticks, focus mode, and saved device preferences.
-- Offline application shell, installable PWA manifest and icons, browser install prompt where available, and installation instructions elsewhere.
-- Update prompt so a new version can be applied deliberately.
+Choose the design name beside **D10** to open the selector. Paper Dial is the default. On a wide screen the clock previews your selection alongside the drawer. On a phone, choosing a design closes the drawer.
 
-The dial is an original historical interpretation, not a reproduction of a specific Hanin artifact. No reference image was available in the conversation. There are no external fonts, image requests, analytics, APIs, or runtime network requirements.
+| Design | Default layout | Default display |
+| --- | --- | --- |
+| 03 Paper Dial | Clock left | Both |
+| 14 Hundred Dots | Day dots | Both |
+| 09 Blueprint | Centred | Both |
+| 10 Split Flap | Centred | Digital |
+| 06 Orbit | Clock left | Both |
+| 18 Deco | Clock left | Both |
+| 07 Sunroom | Clock left | Both |
+| 13 Bauhaus | Clock left | Both |
+| 19 Plum Blossom | Clock right | Both |
+| 02 Terminal | Clock right | Both |
+
+- **Dial**, **Both** and **Digital** set the clock display independently of the layout.
+- **Layout** changes the arrangement, inner 24-hour ring and cat. Left and right stack in opposite orders on a phone. Each dot in Day dots represents 1% of the day.
+- **Keep layout and view** keeps the current arrangement and display when changing designs. **Reset design** restores the selected preset, cat and inner ring while keeping the chosen time zone.
+- **Try hour change** on Split Flap plays six decimal ticks from 6:99:98 in London, then returns to live time. Only changed cards turn. The frame and cat stay still. Stepped mode and system reduced motion both disable the animation.
+- Select the city to change the time zone for the date, dial and readouts. D10 follows the device time zone by default.
+- **Clock settings** contains timekeeping, motion, sound, the cat, secondary readouts and installation. Paper Dial also has three palettes and light, dark or automatic appearance. The other designs use their own colours.
+- Press **F** for focus mode. **Escape** closes a dialog, stops a preview or exits focus mode.
+
+All artwork is local. There are no external fonts, analytics or runtime API dependencies.
 
 ## Time semantics
 
@@ -40,13 +55,13 @@ The dial is an original historical interpretation, not a reproduction of a speci
 | Civil day | Actual elapsed milliseconds since the selected date began | Actual duration to the next local date boundary | Progresses across short and long days |
 | Metric readout | Actual elapsed milliseconds since the selected date began | 1,000,000 ms per kilosecond | Reports elapsed SI time in both decimal modes |
 
-A decimal day contains 100,000 decimal seconds. A classic decimal second is 864 ms. On a 23-hour civil day it is 828 ms; on a 25-hour day it is 900 ms. The fixed 24-hour reference ring is hidden on irregular civil days because its positions would misrepresent wall time; the separate conventional readout remains available.
+A decimal day contains 100,000 decimal seconds. A classic decimal second is 864 ms. On 23- and 25-hour civil days it lasts 828 ms and 900 ms respectively. The fixed 24-hour reference ring is hidden on irregular civil days because its positions would misrepresent wall time. The separate conventional readout remains available.
 
-`src/lib/time.ts` contains the time model independently of Svelte. Day boundaries are found by searching for the start and end of the local calendar date using the platform’s IANA timezone data. This handles missing midnights and half-hour changes as well as ordinary DST. The current day’s boundaries, date label and active timezone formatter are cached. Results depend on the device clock and the browser’s timezone database. JavaScript dates do not model leap seconds; astronomical and sidereal modes are future work. The boundary search targets modern civil dates, not an exhaustive reconstruction of every historical timezone transition.
+`src/lib/time.ts` contains the time model independently of Svelte. Day boundaries are found by searching for the start and end of the local calendar date using the platform’s IANA timezone data. This handles missing midnights and half-hour changes as well as ordinary DST. The current day’s boundaries, date label and active timezone formatter are cached. Results depend on the device clock and the browser’s timezone database. JavaScript dates omit leap seconds. The boundary search targets modern civil dates.
 
 The scheduler never increments a time counter. Each callback recomputes from `Date.now()` and schedules the next decimal boundary, conventional second, or day boundary. The decimal readout changes at decimal boundaries. The conventional and metric readouts show completed SI seconds. Missed callbacks catch up directly. Optional sound emits one tick for an observed decimal-second change, without replaying missed ticks.
 
-The Web Animations API rotates the three hands between clock updates. Each update checks the animations against wall time and corrects drift over 32 ms. Hidden tabs cancel the animations and timer. Returning to the page immediately samples the clock again. Reduced motion and stepped mode set the hands directly at decimal-second boundaries. Browser scheduling may delay a paint; the displayed time is recomputed rather than assumed exact from timer cadence.
+The Web Animations API rotates the three hands between clock updates. Each update checks the animations against wall time and corrects drift over 32 ms. Hidden tabs cancel the animations and timer. Returning to the page immediately samples the clock again. Reduced motion and stepped mode set the hands directly at decimal-second boundaries. A delayed paint catches up at the next clock update.
 
 Preferences are validated and saved locally. If storage is unavailable they last for the current session. Sound needs a user gesture to unlock browser audio and may need to be toggled again after reopening the app.
 
@@ -60,27 +75,30 @@ pnpm exec playwright install chromium
 pnpm test:browser
 ```
 
-An existing Chrome installation can be used instead of downloading Chromium:
+To use an existing Chrome installation, run the following command.
 
 ```sh
 PLAYWRIGHT_CHANNEL=chrome pnpm test:browser
 ```
 
-Unit coverage includes exact decimal boundaries, noon and midnight, re-sampling after clock changes, invalid inputs, Kyiv and New York DST, Lord Howe half-hour transitions, Kathmandu’s quarter-hour offset, São Paulo’s missing midnight, and Apia’s skipped date. Browser tests exercise preferences, timezone synchronization, mobile overflow, focus mode, reduced motion, and an offline production reload with a continuing clock.
-
-PWA installation still needs manual checks on real iOS, Android, and desktop browsers. Automated offline checks use Chromium; native installer behavior varies by platform.
+Unit coverage includes exact decimal boundaries, noon and midnight, re-sampling after clock changes, invalid inputs, Kyiv and New York DST, Lord Howe half-hour transitions, Kathmandu’s quarter-hour offset, São Paulo’s missing midnight, and Apia’s skipped date. Browser tests cover time zone changes, design selection, offline artwork, preferences, the hand pivot, split-flap rollover, focus mode, reduced motion and small screens. The tests use the production build in Chromium. Native installation prompts still require device testing.
 
 ## Project layout
 
 ```text
-src/App.svelte                  Page, scheduler, audio, PWA lifecycle
-src/components/DecimalDial.svelte SVG dial and hand geometry
-src/components/SettingsPanel.svelte Preferences
-src/lib/time.ts                 Pure time calculations
-src/lib/settings.ts             Validated, versioned persistence
-src/app.css                     Responsive layout and theme tokens
-tests/clock.spec.ts             Production browser checks
-scripts/generate-icons.py       Reproducible PWA icon assets
+src/App.svelte                      Page, scheduler, audio, PWA lifecycle
+src/components/ClockScene.svelte    Layouts, readouts and day progress
+src/components/DecimalDial.svelte   SVG dial and hand geometry
+src/components/FlapDigit.svelte     One split-flap card
+src/components/Cat.svelte           Companion artwork
+src/components/SettingsPanel.svelte Design, layout and clock controls
+src/assets/                         Companions and design thumbnails
+src/lib/designs.ts                  Design presets, layouts and displays
+src/lib/time.ts                     Time calculations
+src/lib/settings.ts                 Validated, versioned persistence
+src/styles/                         Layout, themes and animation
+tests/                              Production browser checks
+scripts/generate-icons.py           Reproducible PWA icon assets
 ```
 
 The first release uses the installed PWA for desktop. A Tauri shell, astronomical/fixed SI-day modes, and sidereal time can be evaluated later. Deployment provider and project license remain undecided.

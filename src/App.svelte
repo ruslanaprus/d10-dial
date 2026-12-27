@@ -1,14 +1,18 @@
 <script lang="ts">
-  import { onMount, untrack } from 'svelte';
+  import { onMount, tick, untrack } from 'svelte';
   import { registerSW } from 'virtual:pwa-register';
-  import DecimalDial from './components/DecimalDial.svelte';
+  import ClockScene from './components/ClockScene.svelte';
+  import DisplaySwitch from './components/DisplaySwitch.svelte';
   import SettingsPanel from './components/SettingsPanel.svelte';
   import Icon from './components/Icon.svelte';
-  import Cat from './components/Cat.svelte';
-  import { snapshot, pad, resolveZone } from './lib/time';
-  import { defaults, loadSettings, saveSettings } from './lib/settings';
+  import { designFor, type Display, type Panel } from './lib/designs';
+  import { snapshot } from './lib/time';
+  import { loadSettings, saveSettings } from './lib/settings';
 
   type InstallEvent = Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: string }> };
+  // Start the demo two decimal seconds before 7:00:00 and finish four ticks later.
+  const previewTickMs = 864;
+  const previewOrigin = Date.UTC(2026, 11, 27) + 69_998 * previewTickMs;
   const initialSettings = loadSettings();
   let settings = $state(initialSettings);
   let model = $state.raw(snapshot(Date.now(), initialSettings.mode, initialSettings.zone));
@@ -19,25 +23,19 @@
   let offlineReady = $state(false);
   let updateReady = $state(false);
   let focused = $state(false);
-  let modal = $state<'install' | 'timezone' | null>(null);
+  let modal = $state<Panel | null>(null);
+  let previewStart = $state<number | null>(null);
+  let app: HTMLDivElement;
   let dialog: HTMLDialogElement;
   let installEvent = $state<InstallEvent | null>(null);
   let installed = $state(false);
-  let zoneDraft = $state(initialSettings.zone);
   let audioContext: AudioContext | undefined;
   let updateWorker: ((reload?: boolean) => Promise<void>) | undefined;
-  const zones = ['local', 'UTC', ...Intl.supportedValuesOf('timeZone')];
-  let smooth = $derived(settings.motion === 'smooth' && !systemReduced);
-  let dark = $derived(settings.appearance === 'dark' || (settings.appearance === 'system' && systemDark));
-  let currentZone = $derived(model.day.zone);
-  const displayZone = (value: string) => value.replace(/^Europe\/Kiev$/, 'Europe/Kyiv').replaceAll('_', ' ');
-  let zoneName = $derived(displayZone(currentZone).split('/').pop() ?? currentZone);
-  let showReference = $derived(
-    settings.conventional && (settings.mode === 'classic' || model.day.duration === 86_400_000)
-  );
-  let dayPercent = $derived((model.fraction * 100).toFixed(1));
-  // Display completed seconds so the metric clock never advances before the 24-hour clock.
-  let elapsedSeconds = $derived(Math.floor((model.timestamp - model.day.start) / 1000));
+  const design = $derived(designFor(settings.design));
+  const smooth = $derived(settings.motion === 'smooth' && !systemReduced && visible);
+  const dark = $derived(design.id === '03'
+    ? settings.appearance === 'dark' || (settings.appearance === 'system' && systemDark)
+    : design.dark);
 
   $effect(() => {
     saveSettings(settings);
@@ -46,17 +44,28 @@
   $effect(() => {
     document.documentElement.dataset.palette = settings.palette;
     document.documentElement.dataset.theme = dark ? 'dark' : 'light';
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#222622' : '#f4f1e9');
+    document.title = 'D10 · ' + design.name;
+    const background = getComputedStyle(app).getPropertyValue('--bg').trim();
+    document.documentElement.style.backgroundColor = background;
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', background);
   });
 
   $effect(() => {
     if (!visible) return;
     const { mode, zone } = settings;
+    const start = previewStart;
     let timer: ReturnType<typeof setTimeout>;
     let previousSecond: number | undefined;
 
     function update() {
-      const current = snapshot(Date.now(), mode, zone);
+      const elapsed = start === null ? 0 : Math.floor(performance.now() - start);
+      if (elapsed >= 6 * previewTickMs) {
+        previewStart = null;
+        return;
+      }
+      const current = start === null
+        ? snapshot(Date.now(), mode, zone)
+        : snapshot(previewOrigin + elapsed, 'classic', 'Europe/London');
       if (previousSecond !== undefined && previousSecond !== current.decimalSecond && settings.sound) {
         tickSound();
       }
@@ -80,9 +89,41 @@
   });
 
   $effect(() => {
-    if (modal && dialog && !dialog.open) dialog.showModal();
-    else if (!modal && dialog?.open) dialog.close();
+    if (modal && !dialog.open) dialog.showModal();
+    else if (!modal && dialog.open) dialog.close();
   });
+
+  function openPanel(panel: Panel) {
+    previewStart = null;
+    modal = panel;
+  }
+
+  function changeDisplay(display: Display) {
+    previewStart = null;
+    settings.display = display;
+  }
+
+  function togglePreview() {
+    previewStart = previewStart === null ? performance.now() : null;
+  }
+
+  async function toggleFocus() {
+    previewStart = null;
+    focused = !focused;
+    await tick();
+    document.getElementById(focused ? 'unfocus' : 'focus')?.focus({ preventScroll: true });
+  }
+
+  function handleKey(event: KeyboardEvent) {
+    if (dialog.open || event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || event.repeat) return;
+    if (event.key === 'Escape' && previewStart !== null) previewStart = null;
+    else if ((event.key === 'Escape' && focused) || event.key.toLowerCase() === 'f') void toggleFocus();
+  }
+
+  function visibilityChanged() {
+    visible = !document.hidden;
+    if (!visible) previewStart = null;
+  }
 
   function tickSound() {
     if (!audioContext || audioContext.state !== 'running') return;
@@ -109,10 +150,6 @@
     if (choice.outcome === 'accepted') installed = true;
     installEvent = null;
   }
-  function openZone() {
-    zoneDraft = settings.zone;
-    modal = 'timezone';
-  }
 
   onMount(() => {
     const color = matchMedia('(prefers-color-scheme: dark)');
@@ -129,10 +166,6 @@
 
     const beforeInstall = (event: Event) => { event.preventDefault(); installEvent = event as InstallEvent; };
     const didInstall = () => { installed = true; installEvent = null; modal = null; };
-    const escapeFocus = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !dialog.open) focused = false;
-    };
-    document.addEventListener('keydown', escapeFocus);
     window.addEventListener('beforeinstallprompt', beforeInstall);
     window.addEventListener('appinstalled', didInstall);
     reduced.addEventListener('change', preferences);
@@ -145,7 +178,6 @@
     // A returning controlled page already has a cached application shell.
     if (navigator.serviceWorker?.controller) offlineReady = true;
     return () => {
-      document.removeEventListener('keydown', escapeFocus);
       window.removeEventListener('beforeinstallprompt', beforeInstall);
       window.removeEventListener('appinstalled', didInstall);
       reduced.removeEventListener('change', preferences);
@@ -156,80 +188,78 @@
   });
 </script>
 
-<svelte:document onvisibilitychange={() => visible = !document.hidden} />
+<svelte:document onvisibilitychange={visibilityChanged} onkeydown={handleKey} />
 
-<div class="app-shell" class:focus-mode={focused}>
-  <a class="skip-link" href="#clock">Skip to clock</a>
-  <header class="site-header">
-    <a class="wordmark" href="#clock" aria-label="D10 home"><span class="brand-symbol">d<span>10</span><i></i></span><span class="brand-divider"></span><span class="brand-caption">A DAILY<br />INSTRUMENT</span></a>
-    <button class="install-button" onclick={install}><Icon name={installed ? 'check' : 'download'} size={15} /><span>{installed ? 'App installed' : 'Install app'}</span></button>
-  </header>
-
-  <main>
-    <div class="intro">
-      <div><p class="eyebrow intro-eyebrow"><span></span>LOCAL TIME, REIMAGINED</p><h1>A different measure of time<span>.</span></h1></div>
-    </div>
-
-    <div class="workspace">
-      <section class="clock-column" id="clock" aria-label="Your clock">
-        <div class="clock-card">
-          <div class="clock-toolbar"><span class="eyebrow">THE DECIMAL DIAL</span><div><span class="live-badge"><span class="status-dot"></span>LIVE</span><button class="icon-button focus-button" aria-label={focused ? 'Exit focus mode' : 'Enter focus mode'} aria-pressed={focused} title="Focus mode · Esc to exit" onclick={() => focused = !focused}><Icon name={focused ? 'close' : 'expand'} size={17} /></button></div></div>
-          <DecimalDial
-            {model}
-            smooth={smooth && visible}
-            mascot={settings.mascot}
-            reference={showReference}
-            mode={settings.mode}
-          />
-          <div class="digital-readout" aria-label={`Decimal time ${model.hour} hours ${model.minute} minutes ${model.second} seconds`}>
-            <span>{model.hour}</span><span class="time-separator">:</span><span>{pad(model.minute)}</span><span class="time-separator">:</span><span class="decimal-seconds">{pad(model.second)}</span>
-          </div>
-          <div class="readout-caption">DECIMAL TIME<span>·</span>{settings.mode === 'civil' ? 'CIVIL DAY' : 'CLASSIC 24H'}</div>
-          <div class="day-progress"><div><span style:width={`${dayPercent}%`}></span></div><span>{dayPercent}% of your day</span></div>
-          <button class="timezone-button" onclick={openZone} aria-label="Select timezone"><Icon name="globe" size={14} /><span>{zoneName}</span><span class="timezone-auto">{settings.zone === 'local' ? 'Device timezone' : 'Selected timezone'}</span><Icon name="chevron" size={12} /></button>
-        </div>
-
-        {#if settings.conventional || settings.metric}
-          <div class="secondary-readouts">
-            {#if settings.conventional}
-              <div class="readout-card">
-                <div class="readout-card-label"><Icon name="clock" size={15} /><span>24-HOUR TIME</span></div>
-                <div class="secondary-time" data-testid="conventional-time">{model.conventional}</div>
-                <span class="readout-footnote">The time you know</span>
-              </div>
+<div class="clock-app" bind:this={app} data-design={design.id} data-layout={settings.layout}
+  data-display={settings.display} class:no-cat={!settings.mascot} class:quiet={focused}
+  class:open={modal !== null} class:playing={previewStart !== null}
+  class:demoable={design.id === '10' && settings.display !== 'dial' && !focused}>
+  <div id="shell">
+    <a class="skip-link" href="#scene">Skip to clock</a>
+    <h1 class="sr-only">D10 decimal clock · {design.name}</h1>
+    <div id="scenery" aria-hidden="true"></div>
+    <header id="tools">
+      <div class="group namegroup">
+        <a href="#scene" class="wordmark" aria-label="D10 home">
+          {#if design.id === '03'}
+            <span>d10<b>.</b></span>
+          {:else}
+            {#if design.id === '10'}
+              <span class="sun-mark" aria-hidden="true"></span>
+            {:else if design.id === '13'}
+              <span class="geo-mark" aria-hidden="true"><i></i><i></i><i></i></span>
+            {:else if design.id === '02'}
+              <Icon name="terminal" size={32} />
+            {:else if design.id === '14'}
+              <span class="dots-mark" aria-hidden="true"></span>
             {/if}
-            {#if settings.metric}
-              <div class="readout-card">
-                <div class="readout-card-label"><span class="metric-icon">ks</span><span>METRIC TIME</span></div>
-                <div class="secondary-time" data-testid="metric-time">
-                  {(elapsedSeconds / 1000).toFixed(3)}<span class="unit">ks</span>
-                </div>
-                <span class="readout-footnote">Kiloseconds since local midnight</span>
-              </div>
-            {/if}
-          </div>
-        {/if}
-      </section>
+            D10
+          {/if}
+        </a>
+        <button class="control" id="design" aria-haspopup="dialog" aria-label="Choose a design" aria-describedby="design-name"
+          title={'Choose a design · ' + design.name} onclick={() => openPanel('design')}>
+          <Icon name="palette" size={18} /><span id="design-name">{design.name}</span><Icon name="down" size={15} />
+        </button>
+      </div>
+      <DisplaySwitch display={settings.display} onChange={changeDisplay} />
+      <div class="group actions">
+        <button class="control" id="layout" aria-haspopup="dialog" aria-label="Layout" title="Layout"
+          onclick={() => openPanel('layout')}>
+          <Icon name="layout" size={18} /><span>Layout</span>
+        </button>
+        <button class="control" id="settings" aria-haspopup="dialog" aria-label="Clock settings"
+          title="Clock settings" onclick={() => openPanel('settings')}><Icon name="settings" /></button>
+        <button class="control" id="focus" aria-label="Enter focus mode" title="Focus mode (F)"
+          onclick={toggleFocus}><Icon name="expand" /></button>
+      </div>
+    </header>
 
-      <div class="customize-column"><SettingsPanel bind:settings {systemReduced} onSound={toggleSound} onReset={() => settings = { ...defaults }} /><div class="companion-note">{#if settings.mascot}<Cat size={37} />{/if}<p>{settings.mascot ? 'No hurry. I’m right here.' : 'A small pause in a busy world.'}<span>A little less rush. A little more now.</span></p></div></div>
+    <ClockScene {model} {settings} {smooth} {focused} previewing={previewStart !== null}
+      openZone={() => openPanel('timezone')} {togglePreview} />
+
+    {#if focused}
+      <button class="control" id="unfocus" aria-label="Exit focus mode" onclick={toggleFocus}>
+        <Icon name="exit" size={18} />Exit focus
+      </button>
+    {/if}
+    <div class="sr-only" role="status">
+      {previewStart !== null ? 'Hour change preview, starting at 6:99:98.' : 'Live time'}
     </div>
-    <div class="date-line"><span class="date-diamond">◇</span>{model.dateLabel}<span class="date-diamond">◇</span></div>
-  </main>
-
-  {#if updateReady}<div class="update-toast" role="status">A fresh version is ready.<button onclick={() => updateWorker?.(true)}>Update app<Icon name="arrow" size={14} /></button></div>{/if}
-</div>
-
-<dialog bind:this={dialog} onclose={() => modal = null} onclick={(event) => { if (event.target === dialog) modal = null; }} aria-labelledby="dialog-title">
-  <div class="dialog-content">
-    <button class="dialog-close icon-button" aria-label="Close dialog" onclick={() => modal = null}><Icon name="close" /></button>
-    {#if modal === 'timezone'}
-      <p class="eyebrow">WHERE YOUR DAY BEGINS</p><h2 id="dialog-title">Set your timezone.</h2><p>The dial and both readouts follow this timezone.</p>
-      <label for="timezone">Timezone</label><select id="timezone" bind:value={zoneDraft}>{#each [...new Set([...zones, settings.zone])] as tz}<option value={tz}>{tz === 'local' ? `Automatic · ${displayZone(resolveZone())}` : displayZone(tz)}</option>{/each}</select>
-      <button class="primary-button" onclick={() => { settings.zone = zoneDraft; modal = null; }}>Use this timezone<Icon name="arrow" size={17} /></button>
-    {:else}
-      <p class="eyebrow">A CLOCK TO KEEP</p><h2 id="dialog-title">Make yourself at home.</h2>
-      {#if installed}<p>D10 is already installed. Open it from your home screen or applications.</p>{:else}<p>Keep D10 in its own window, ready even when you’re offline.</p><ul class="install-instructions"><li><strong>iPhone & iPad</strong>In Safari, tap Share, then “Add to Home Screen”.</li><li><strong>Android</strong>In your browser menu, choose “Install app” or “Add to Home screen”.</li><li><strong>Desktop</strong>Use the install icon in Chrome or Edge’s address bar. In Safari, choose File → Add to Dock.</li></ul>{/if}
-      <p class="dialog-note">{offlineReady ? 'Your clock is cached and ready for offline use.' : 'Offline installation is available after loading the production build over HTTPS or localhost.'}</p>
+    {#if updateReady}
+      <div class="update-toast" role="status">
+        A fresh version is ready.
+        <button onclick={() => updateWorker?.(true)}>Update app<Icon name="arrow" size={14} /></button>
+      </div>
     {/if}
   </div>
-</dialog>
+
+  <dialog id="drawer" bind:this={dialog} aria-labelledby="dialog-title" onclose={() => modal = null}
+    onclick={event => { if (event.target === dialog && event.clientX < dialog.getBoundingClientRect().left) modal = null; }}>
+    {#if modal}
+      {#key modal}
+        <SettingsPanel bind:settings panel={modal} {systemReduced} {installed} {offlineReady}
+          onSound={toggleSound} onInstall={install} close={() => modal = null} />
+      {/key}
+    {/if}
+  </dialog>
+</div>

@@ -1,6 +1,6 @@
 export type TimeMode = 'classic' | 'civil';
 export type DayBounds = { start: number; end: number; duration: number };
-type CalendarDay = DayBounds & { zone: string; dateLabel: string };
+type CalendarDay = DayBounds & { zone: string; dateLabel: string; shortDate: string };
 export type ClockSnapshot = {
   timestamp: number;
   elapsedMs: number;
@@ -65,7 +65,10 @@ export function getDayBounds(timestamp: number, zone = 'local'): CalendarDay {
   const dateLabel = new Intl.DateTimeFormat('en-GB', {
     timeZone: zone, weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'
   }).format(timestamp);
-  cachedDay = { start, end, duration: end - start, zone, dateLabel };
+  const shortDate = new Intl.DateTimeFormat('en-GB', {
+    timeZone: zone, weekday: 'short', day: 'numeric', month: 'short', year: 'numeric'
+  }).format(timestamp);
+  cachedDay = { start, end, duration: end - start, zone, dateLabel, shortDate };
   return cachedDay;
 }
 
@@ -101,3 +104,16 @@ export function snapshot(timestamp: number, mode: TimeMode = 'classic', zone = '
 }
 
 export function pad(value: number): string { return String(value).padStart(2, '0'); }
+
+export function decimalTime({ hour, minute, second }: ClockSnapshot): string {
+  return `${hour}:${pad(minute)}:${pad(second)}`;
+}
+
+export function dayPercent(decimalSecond: number): string {
+  // One tenth of a percent is 100 completed decimal seconds.
+  return (Math.floor(decimalSecond / 100) / 10).toFixed(1) + '%';
+}
+
+export function displayZone(zone: string): string {
+  return zone.replace(/^Europe\/Kiev$/, 'Europe/Kyiv').replaceAll('_', ' ');
+}

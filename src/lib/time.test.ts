@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { getDayBounds, snapshot } from './time';
+import { dayPercent, decimalTime, displayZone, getDayBounds, snapshot } from './time';
 
 const at = (iso: string) => Date.parse(iso);
 
@@ -111,5 +111,29 @@ describe('civil day handling in IANA zones', () => {
     expect(before.duration).toBe(86_400_000);
     expect(after.duration).toBe(86_400_000);
     expect(before.end).toBe(after.start);
+  });
+});
+
+describe('clock labels', () => {
+  it.each([
+    [0, '0:00:00', '0.0%'],
+    [864, '0:00:01', '0.0%'],
+    [62_845 * 864, '6:28:45', '62.8%'],
+    [69_999 * 864, '6:99:99', '69.9%'],
+    [70_000 * 864, '7:00:00', '70.0%'],
+    [86_399_999, '9:99:99', '99.9%'],
+    [86_400_000, '0:00:00', '0.0%']
+  ])('formats decimal time and completed day percentage at +%d ms', (ms, time, percent) => {
+    const current = snapshot(at('2026-01-01T00:00:00Z') + ms, 'classic', 'UTC');
+    expect(decimalTime(current)).toBe(time);
+    expect(dayPercent(current.decimalSecond)).toBe(percent);
+  });
+
+  it('formats timezone names and the date on both sides of midnight', () => {
+    expect(displayZone('Europe/Kiev')).toBe('Europe/Kyiv');
+    expect(displayZone('America/New_York')).toBe('America/New York');
+    const now = at('2026-01-01T15:00:00Z');
+    expect(snapshot(now, 'classic', 'Asia/Tokyo').day.shortDate).toBe('Fri, 2 Jan 2026');
+    expect(snapshot(now, 'classic', 'UTC').day.shortDate).toBe('Thu, 1 Jan 2026');
   });
 });
