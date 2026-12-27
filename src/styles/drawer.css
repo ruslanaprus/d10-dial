@@ -203,6 +203,14 @@
 #timezone option { background: var(--bg); color: var(--ink); }
 .install-button { margin-top: 24px; }
 .install-button:hover { border-color: var(--ink); }
+.app-version {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 44px;
+  color: var(--dim);
+  font-size: 13px;
+}
 .hint { color: var(--dim); font-size: 14px; line-height: 1.45; }
 .palettes button { flex-direction: column; min-height: 60px; font-size: 13px; gap: 5px; border-radius: 22px; }
 .palettes i { width: 15px; height: 15px; border: 1px solid currentColor; border-radius: 50%; }

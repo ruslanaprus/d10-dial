@@ -3,9 +3,11 @@ import { VitePWA } from 'vite-plugin-pwa';
 import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
+  build: { license: { fileName: 'third-party-notices.txt' } },
   plugins: [svelte(), VitePWA({
     registerType: 'prompt',
-    includeAssets: ['favicon.svg', 'icon-192.png', 'icon-512.png'],
+    // The Workbox glob below already covers every icon in the production build.
+    includeManifestIcons: false,
     manifest: {
       id: '/', name: 'D10 — Decimal Dial', short_name: 'D10',
       description: 'A quieter measure of your day. Your personal, offline decimal clock.',
@@ -17,7 +19,10 @@ export default defineConfig({
         { src: '/icon-maskable.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' }
       ]
     },
-    workbox: { globPatterns: ['**/*.{js,css,html,svg,png,webp,woff2}'], navigateFallback: '/index.html' }
+    workbox: {
+      globPatterns: ['**/*.{js,css,html,svg,png,webp,woff2}', 'third-party-notices.txt'],
+      navigateFallback: '/index.html'
+    }
   })],
   test: { include: ['src/**/*.test.ts'] }
 });

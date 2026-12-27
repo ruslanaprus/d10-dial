@@ -23,6 +23,7 @@
   const grid = $derived(settings.layout === 'grid');
   const flaps = $derived(design === '10');
   const zone = $derived(displayZone(model.day.zone));
+  const city = $derived(zone.split('/').at(-1));
   const percent = $derived(dayPercent(model.decimalSecond));
   const completedDots = $derived(Math.floor(model.decimalSecond / 1000));
   const time = $derived(decimalTime(model));
@@ -60,10 +61,10 @@
 
 {#snippet metadata()}
   <div class="stamp">
-    <button class="city" aria-label="Select timezone" aria-describedby="current-zone" aria-haspopup="dialog"
+    <button class="city" aria-label="{city}, select timezone" aria-haspopup="dialog"
       aria-controls="drawer" title={zone} onclick={event => openZone(event.currentTarget)}>
       <Icon name={design === '07' ? 'pin' : 'globe'} size={18} />
-      <span id="current-zone">{zone.split('/').at(-1)}</span>
+      <span id="current-zone">{city}</span>
     </button>
     <i></i>
     <time class="date-line" title={model.dateLabel}>

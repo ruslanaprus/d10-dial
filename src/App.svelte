@@ -9,14 +9,14 @@
   import { designFor, type Display, type Panel } from './lib/designs';
   import { snapshot } from './lib/time';
   import { TickAudio } from './lib/tickAudio';
-  import { loadSettings, saveSettings } from './lib/settings';
+  import { createSettingsSync, loadSettings } from './lib/settings';
 
   type InstallEvent = Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: string }> };
   // Start the demo two decimal seconds before 7:00:00 and finish four ticks later.
   const previewTickMs = 864;
   const previewOrigin = Date.UTC(2026, 11, 27) + 69_998 * previewTickMs;
   const initialSettings = loadSettings();
-  let settings = $state(initialSettings);
+  const settings = $state(initialSettings);
   let model = $state.raw(snapshot(Date.now(), initialSettings.mode, initialSettings.zone));
   let visible = $state(!document.hidden);
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
@@ -24,6 +24,7 @@
   let systemDark = $state(false);
   let offlineReady = $state(false);
   let updateReady = $state(false);
+  let updateDismissed = $state(false);
   let focused = $state(false);
   const wideScreen = new MediaQuery('(min-width: 1150px)');
   let activePanel = $state<Panel | null>(null);
@@ -43,8 +44,9 @@
     ? settings.appearance === 'dark' || (settings.appearance === 'system' && systemDark)
     : design.dark);
 
-  $effect(() => {
-    saveSettings(settings);
+  const { change, refresh: refreshSettings } = createSettingsSync(changes => {
+    Object.assign(settings, changes);
+    if (settings.design !== '10' || settings.display === 'dial') previewStart = null;
   });
 
   $effect(() => {
@@ -108,21 +110,28 @@
     return () => dialog.close();
   });
 
-  async function togglePanel(panel: Panel, trigger: HTMLButtonElement) {
+  function togglePanel(panel: Panel, trigger: HTMLButtonElement) {
     previewStart = null;
     if (activePanel === panel) {
       closePanel();
       return;
     }
     panelTrigger = trigger;
+    void showPanel(panel);
+  }
+
+  async function showPanel(panel: Panel) {
     activePanel = panel;
     await tick();
     dialog.querySelector<HTMLButtonElement>('#close')?.focus({ preventScroll: true });
   }
 
-  function closePanel() {
-    if (docked) panelTrigger?.focus({ preventScroll: true });
+  async function closePanel() {
+    const trigger = panelTrigger;
     activePanel = null;
+    // Wait for the modal to release the rest of the page before restoring focus.
+    await tick();
+    if (!drawerOpen) trigger?.focus({ preventScroll: true });
   }
 
   function dismissOutside(event: MouseEvent) {
@@ -133,7 +142,7 @@
 
   function changeDisplay(display: Display) {
     previewStart = null;
-    settings.display = display;
+    change({ display });
   }
 
   function togglePreview() {
@@ -148,14 +157,16 @@
   }
 
   function handleKey(event: KeyboardEvent) {
-    if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || event.repeat) return;
+    if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || event.repeat || event.isComposing) return;
     unlockSound();
     if (drawerOpen) {
       if (docked && event.key === 'Escape') closePanel();
       return;
     }
     if (event.key === 'Escape' && previewStart !== null) previewStart = null;
-    else if ((event.key === 'Escape' && focused) || event.key.toLowerCase() === 'f') void toggleFocus();
+    else if ((event.key === 'Escape' && focused) || (settings.focusShortcut && event.key.toLowerCase() === 'f')) {
+      void toggleFocus();
+    }
   }
 
   function pauseClock() {
@@ -165,27 +176,39 @@
 
   function syncVisibility() {
     if (document.hidden) pauseClock();
-    else visible = true;
+    else {
+      if (!visible) refreshSettings();
+      visible = true;
+    }
   }
 
   function unlockSound(feedback = false) {
     if (!visible || !settings.sound) return;
     void tickAudio.unlock(feedback).catch(() => {
-      if (visible) settings.sound = false;
+      if (visible) change({ sound: false });
     });
   }
 
   function toggleSound() {
-    settings.sound = !settings.sound;
+    change({ sound: !settings.sound });
     if (settings.sound) unlockSound(true);
   }
 
   async function install() {
-    if (!installEvent) { activePanel = 'install'; return; }
-    await installEvent.prompt();
-    const choice = await installEvent.userChoice;
-    if (choice.outcome === 'accepted') installed = true;
+    if (!installEvent) return showPanel('install');
+    const prompt = installEvent;
     installEvent = null;
+    try {
+      await prompt.prompt();
+      const choice = await prompt.userChoice;
+      if (choice.outcome === 'accepted') installed = true;
+    } catch {
+      await showPanel('install');
+    }
+  }
+
+  function applyUpdate() {
+    void updateWorker?.(true);
   }
 
   onMount(() => {
@@ -229,7 +252,8 @@
   });
 </script>
 
-<svelte:window onpagehide={pauseClock} onpageshow={syncVisibility} />
+<svelte:window onpagehide={pauseClock} onpageshow={syncVisibility}
+  onstorage={event => { if (visible) refreshSettings(event); }} />
 <svelte:document onvisibilitychange={syncVisibility} onkeydown={handleKey}
   onclickcapture={dismissOutside} onpointerup={() => unlockSound()} />
 
@@ -239,9 +263,9 @@
   class:demoable={design.id === '10' && settings.display !== 'dial' && !focused}>
   <div id="shell">
     <a class="skip-link" href="#scene">Skip to clock</a>
-    <h1 class="sr-only">D10 decimal clock · {design.name}</h1>
     <div id="scenery" aria-hidden="true"></div>
     <header id="tools">
+      <h1 class="sr-only">D10 decimal clock · {design.name}</h1>
       <div class="group namegroup">
         <a href="#scene" class="wordmark" aria-label="D10 home">
           {#if design.id === '03'}
@@ -259,7 +283,7 @@
             D10
           {/if}
         </a>
-        <button class="control" id="design" aria-haspopup="dialog" aria-label="Choose a design" aria-describedby="design-name"
+        <button class="control" id="design" aria-haspopup="dialog" aria-label="{design.name}, choose a design"
           aria-controls="drawer" aria-expanded={activePanel === 'design'} title="Choose a design"
           onclick={event => togglePanel('design', event.currentTarget)}>
           <span id="design-name">{design.name}</span>
@@ -275,10 +299,22 @@
         <button class="control" id="settings" aria-haspopup="dialog" aria-label="Clock settings"
           aria-controls="drawer" aria-expanded={activePanel === 'settings' || activePanel === 'install'}
           title="Clock settings" onclick={event => togglePanel('settings', event.currentTarget)}><Icon name="settings" /></button>
-        <button class="control" id="focus" aria-label="Enter focus mode" title="Focus mode (F)"
+        <button class="control" id="focus" aria-label="Enter focus mode" title={settings.focusShortcut ? 'Focus mode (F)' : 'Focus mode'}
+          aria-keyshortcuts={settings.focusShortcut ? 'F' : undefined}
           onclick={toggleFocus}><Icon name="expand" /></button>
       </div>
     </header>
+
+    {#if updateReady && !updateDismissed && !focused}
+      <div class="update-banner" role="status">
+        <span>Update available</span>
+        <button onclick={applyUpdate}>Update app<Icon name="arrow" size={15} /></button>
+        <button aria-label="Dismiss update notification" title="Later"
+          onclick={() => { updateDismissed = true; document.getElementById('settings')?.focus(); }}>
+          <Icon name="close" size={17} />
+        </button>
+      </div>
+    {/if}
 
     <ClockScene {model} {settings} {smooth} {focused} previewing={previewStart !== null}
       openZone={trigger => togglePanel('timezone', trigger)} {togglePreview} />
@@ -291,20 +327,15 @@
     <div class="sr-only" role="status">
       {previewStart !== null ? 'Hour change preview, starting at 6:99:98.' : 'Live time'}
     </div>
-    {#if updateReady}
-      <div class="update-toast" role="status">
-        A fresh version is ready.
-        <button onclick={() => updateWorker?.(true)}>Update app<Icon name="arrow" size={14} /></button>
-      </div>
-    {/if}
   </div>
 
-  <dialog id="drawer" bind:this={dialog} aria-labelledby="dialog-title" oncancel={() => activePanel = null}
+  <dialog id="drawer" bind:this={dialog} aria-labelledby="dialog-title"
+    oncancel={event => { event.preventDefault(); void closePanel(); }}
     onclick={event => { if (event.target === dialog && event.clientX < dialog.getBoundingClientRect().left) activePanel = null; }}>
     {#if activePanel}
       {#key activePanel}
-        <SettingsPanel bind:settings panel={activePanel} {docked} {systemReduced} {installed} {offlineReady}
-          onSound={toggleSound} onInstall={install} close={closePanel} />
+        <SettingsPanel {settings} {change} panel={activePanel} {docked} {systemReduced} {installed} {offlineReady}
+          onUpdate={updateReady ? applyUpdate : undefined} onSound={toggleSound} onInstall={install} close={closePanel} />
       {/key}
     {/if}
   </dialog>

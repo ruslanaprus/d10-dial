@@ -1,0 +1,80 @@
+@media (forced-colors: active) {
+  /* Preserve selection and focus independently of a theme's shadows and gradients. */
+  :is(.segments, .choices, .layouts, .looks) button[aria-pressed=true] {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+    border-color: Highlight;
+    box-shadow: none;
+    text-decoration: underline;
+    text-underline-offset: .2em;
+  }
+  .looks i { color: HighlightText; background: Highlight; border-color: HighlightText; }
+  .sketch { color: inherit; }
+  :is(button, a, select):focus-visible { outline-color: CanvasText; }
+
+  .toggle b, .toggle[aria-checked=true] b {
+    forced-color-adjust: none;
+    background: ButtonFace;
+    border-color: ButtonText;
+  }
+  .toggle b::after { background: ButtonText; }
+  .toggle[aria-checked=true] b { background: Highlight; border-color: Highlight; }
+  .toggle[aria-checked=true] b::after { background: HighlightText; }
+
+  #hundred { grid-template-rows: repeat(10, minmax(0, 1fr)); }
+  #hundred i {
+    forced-color-adjust: none;
+    border: 1px solid CanvasText;
+    background: Canvas;
+    box-shadow: none;
+  }
+  #hundred .past { background: CanvasText; }
+  #hundred .now {
+    border-width: 2px;
+    border-radius: 25%;
+    background: conic-gradient(Highlight var(--part), Canvas 0);
+    box-shadow: none;
+  }
+  #scene .channel {
+    forced-color-adjust: none;
+    background: Canvas;
+    outline: 1px solid CanvasText;
+    box-shadow: none;
+    mask: none;
+  }
+  #scene .channel span, #scene .channel span::after { background: CanvasText; }
+
+  /* Large text backplates can cover the adjacent decimal time label. */
+  .digits {
+    forced-color-adjust: none;
+    color: CanvasText;
+    --ink: CanvasText;
+    --seconds: CanvasText;
+    --colon: CanvasText;
+    --rim: Canvas;
+    --upper: Canvas;
+    --lower: Canvas;
+  }
+  [data-design="10"] .digits > .separator::before,
+  [data-design="10"] .digits > .separator::after {
+    background: CanvasText;
+    box-shadow: none;
+  }
+  .tile-digit { outline: 1px solid CanvasText; outline-offset: -1px; box-shadow: none; }
+  .tile-digit::before, .tile-digit .hinge { display: none; }
+  .tile-digit > .value, .tile-digit .half i { text-shadow: none; }
+
+  .decimal-dial {
+    --ink: CanvasText;
+    --scale: CanvasText;
+    --tick: CanvasText;
+    --ring: CanvasText;
+    --needle: LinkText;
+    --accent: LinkText;
+    --face: Canvas;
+    --paper-centre: Canvas;
+    --paper-edge: Canvas;
+  }
+  .face::before { display: none; }
+}

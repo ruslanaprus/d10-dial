@@ -115,7 +115,8 @@ test.describe('clock synchronization', () => {
     await page.goto('/');
     const dial = page.locator('.decimal-dial');
     const periods = () => dial.evaluate(el =>
-      el.getAnimations({ subtree: true }).map(a => a.effect?.getTiming().duration)
+      // Animation engines can return fractional milliseconds for whole-ms timings.
+      el.getAnimations({ subtree: true }).map(a => Math.round(Number(a.effect?.getTiming().duration)))
     );
     await expect.poll(periods).toEqual([86_400_000, 8_640_000, 86_400]);
     await page.getByRole('button', { name: 'Select timezone' }).click();

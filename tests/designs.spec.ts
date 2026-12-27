@@ -5,13 +5,13 @@ const designs = [
   ['06', 'Orbit'], ['18', 'Deco'], ['07', 'Sunroom'], ['13', 'Bauhaus'],
   ['19', 'Plum Blossom'], ['02', 'Terminal']
 ] as const;
-const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
+const button = (page: Page, name: string | RegExp) => page.getByRole('button', { name, exact: true });
 
 async function choose(page: Page, name: string) {
-  await button(page, 'Choose a design').click();
+  await button(page, /, choose a design$/).click();
   await button(page, name).click();
   if (page.viewportSize()!.width >= 1150) await button(page, 'Done').click();
-  await expect(button(page, 'Choose a design')).toHaveText(name);
+  await expect(button(page, /, choose a design$/)).toHaveText(name);
 }
 
 test.use({ timezoneId: 'UTC' });
@@ -21,7 +21,7 @@ test('all ten designs, including their thumbnails and companions, are available 
   await page.evaluate(() => navigator.serviceWorker.ready);
   await context.setOffline(true);
   await page.reload();
-  await button(page, 'Choose a design').click();
+  await button(page, /, choose a design$/).click();
   const tiles = page.locator('.looks button');
   await expect(tiles).toHaveText(designs.map(([, name]) => name));
   await tiles.locator('img').evaluateAll(images => Promise.all(images.map(img => (img as HTMLImageElement).decode())));
@@ -53,7 +53,7 @@ test('all ten designs, including their thumbnails and companions, are available 
 test('switches directly between the design, layout and settings panels', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto('/');
-  const design = button(page, 'Choose a design');
+  const design = button(page, /, choose a design$/);
   const layout = button(page, 'Layout');
   const settings = button(page, 'Clock settings');
   const drawer = page.getByRole('dialog');
@@ -88,7 +88,7 @@ test('switches directly between the design, layout and settings panels', async (
 test('an open panel adapts between an overlay and a side panel', async ({ page }) => {
   await page.setViewportSize({ width: 844, height: 390 });
   await page.goto('/');
-  const design = button(page, 'Choose a design');
+  const design = button(page, /, choose a design$/);
   const drawer = page.getByRole('dialog');
   await expect(design.locator('span')).toBeVisible();
   await design.click();
@@ -120,7 +120,7 @@ test('a design can keep a custom layout, display and cat preference across reloa
   await expect(page.locator('#hundred i')).toHaveCount(100);
   await expect(page.locator('#hundred .past')).toHaveCount(50);
   await expect(page.locator('.dots-head')).toContainText('50.0%');
-  await button(page, 'Choose a design').click();
+  await button(page, /, choose a design$/).click();
   await page.getByRole('switch', { name: 'Keep layout and view' }).click();
   await button(page, 'Orbit').click();
   await button(page, 'Done').click();
@@ -223,7 +223,7 @@ test('the split-flap preview ends automatically and restores the selected live t
   await page.clock.install({ time: new Date('2026-01-01T11:59:50Z') });
   await page.clock.pauseAt(new Date('2026-01-01T12:00:00Z'));
   await page.goto('/');
-  await button(page, 'Select timezone').click();
+  await button(page, /, select timezone$/).click();
   await page.getByLabel('Timezone', { exact: true }).selectOption('Asia/Tokyo');
   await button(page, 'Use this timezone').click();
   await choose(page, 'Split Flap');
@@ -234,7 +234,7 @@ test('the split-flap preview ends automatically and restores the selected live t
   await expect(digits).toHaveAccessibleName('Decimal time 7:00:00');
   await page.clock.runFor(3456);
   await expect(button(page, 'Try hour change')).toBeVisible();
-  await expect(button(page, 'Select timezone')).toContainText('Tokyo');
+  await expect(button(page, /, select timezone$/)).toContainText('Tokyo');
   await expect(page.getByTestId('conventional-time')).toHaveText('21:00:05');
   await button(page, 'Try hour change').click();
   await button(page, 'Return to live time').click();
@@ -250,7 +250,7 @@ test('compact Split Flap shows the full location during the hour change preview'
   await page.goto('/');
   await choose(page, 'Split Flap');
   await button(page, 'Try hour change').click();
-  const city = button(page, 'Select timezone').locator('span');
+  const city = button(page, /, select timezone$/).locator('span');
   await expect(city).toHaveText('London');
   expect(await city.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
 });
@@ -262,7 +262,7 @@ test('mobile design selection closes the drawer and preserves usable clock contr
     await choose(page, name);
     await expect(page.getByRole('dialog')).toBeHidden();
     await expect(button(page, 'Enter focus mode')).toBeInViewport({ ratio: 1 });
-    await expect(button(page, 'Select timezone')).toBeInViewport();
+    await expect(button(page, /, select timezone$/)).toBeInViewport();
     await expect(page.locator('.digital-readout')).toBeInViewport();
     await expect(page.locator('.pet')).toBeInViewport();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
@@ -291,5 +291,5 @@ test('arrangement labels follow the stacking direction when the screen rotates',
   await expect(button(page, 'Clock right')).toHaveAttribute('aria-pressed', 'true');
   await page.keyboard.press('Escape');
   await expect(button(page, 'Layout')).toBeFocused();
-  await expect(button(page, 'Choose a design')).toHaveAccessibleDescription('Paper Dial');
+  await expect(button(page, /, choose a design$/)).toHaveAccessibleName('Paper Dial, choose a design');
 });

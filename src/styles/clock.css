@@ -1,6 +1,6 @@
 #scene {
   width: 100%;
-  height: max(530px, calc(100svh - var(--top)));
+  height: max(530px, var(--scene-height));
   position: relative;
   display: grid;
   grid-template-rows: 100%;

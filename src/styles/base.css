@@ -78,6 +78,7 @@ button:disabled { opacity: .6; cursor: default; }
   overflow: hidden;
 }
 #shell {
+  --scene-height: calc(100svh - var(--top) - var(--notice-height, 0px));
   min-height: 100svh;
   width: var(--room);
   display: flex;
@@ -178,7 +179,7 @@ button:disabled { opacity: .6; cursor: default; }
   button, a { transition: background-color .15s, border-color .15s, color .15s; }
 }
 
-.skip-link, .update-toast {
+.skip-link {
   position: fixed;
   z-index: 5;
   left: 50%;
@@ -188,9 +189,26 @@ button:disabled { opacity: .6; cursor: default; }
   border-radius: 12px;
   padding: 12px 24px;
   font: 500 15px/1.35 var(--ui);
+  top: 12px;
 }
-.skip-link { top: 12px; }
 .skip-link:not(:focus) { clip-path: inset(50%); }
-.update-toast { bottom: 20px; box-shadow: 0 5px 20px #0002; width: max-content; max-width: 98vw; }
-.update-toast button { color: var(--accent); margin-left: 8px; min-height: 40px; }
+#shell:has(> .update-banner) { --notice-height: 48px; }
+.update-banner {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  min-height: var(--notice-height);
+  background: var(--fog);
+  font: 500 14px/1.3 var(--ui);
+}
+.update-banner button, .app-version button {
+  color: var(--ink);
+  font-weight: 600;
+  min-height: 40px;
+  min-width: 40px;
+  border-radius: var(--rounding);
+}
+.update-banner button:first-of-type, .app-version button { text-decoration: underline; text-underline-offset: 3px; }
 #scene:focus { outline: none; }

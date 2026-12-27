@@ -2,12 +2,14 @@
 
 A personal decimal clock with ten interchangeable designs and four layouts. Built with Svelte 5, TypeScript, Vite, SVG, CSS custom properties, and `vite-plugin-pwa`. Browser, phone home screen, and desktop-installed PWA share one small, static application. No backend or account is required.
 
+See the [beta release guide](BETA.md) for packaging, hosting, device checks and rollback.
+
 ## Run locally
 
 Use Node 24 LTS and pnpm 10 (the exact package manager version is recorded in `package.json`).
 
 ```sh
-pnpm install
+pnpm install --frozen-lockfile
 pnpm dev
 ```
 
@@ -43,7 +45,8 @@ Choose the design name beside **D10** to open the selector. Paper Dial is the de
 - **Try hour change** on Split Flap plays six decimal ticks from 6:99:98 in London, then returns to live time. Only changed cards turn. The frame and cat stay still. Stepped mode and system reduced motion both disable the animation.
 - Select the city to change the time zone for the date, dial and readouts. D10 follows the device time zone by default.
 - **Clock settings** contains timekeeping, motion, sound, the cat, secondary readouts and installation. Paper Dial also has three palettes and light, dark or automatic appearance. The other designs use their own colours.
-- Press **F** for focus mode. **Escape** closes a dialog, stops a preview or exits focus mode.
+- Press **F** for focus mode. To disable the shortcut, turn off **Clock settings → Focus shortcut**. **Escape** closes a dialog, stops a preview or exits focus mode.
+- The bottom of **Clock settings** shows the installed build version. When an update is available, use **Update app** above the clock or dismiss the notice and update later from settings.
 
 All artwork is local. There are no external fonts, analytics or runtime API dependencies.
 
@@ -65,25 +68,24 @@ The Web Animations API rotates the three hands between clock updates. Each updat
 
 When the browser hides or freezes the page, D10 stops its timer, cancels hand and card animations, ends any hour-change preview and suspends audio. Once visible again, the clock goes straight to the current time without replaying missed ticks or flips. It keeps running when visible alongside another window.
 
-Preferences are validated and saved locally. If storage is unavailable they last for the current session. With **Sound ticks** enabled, the first tap, click or keypress after reopening the app unlocks browser audio. Muting or resetting preferences suspends audio immediately.
+Preferences are validated and saved locally. Tabs on the same origin share changes. The app reads earlier saved preferences and writes each new preference separately so concurrent edits to different settings can coexist. If storage is unavailable, preferences last for the current session. With **Sound ticks** enabled, the first tap, click or keypress after reopening the app unlocks browser audio. Muting or resetting preferences suspends audio immediately.
 
 ## Verify
 
 ```sh
-pnpm check
-pnpm test
-pnpm build
 pnpm exec playwright install chromium
-pnpm test:browser
+pnpm verify
 ```
 
 To use an existing Chrome installation, run the following command.
 
 ```sh
-PLAYWRIGHT_CHANNEL=chrome pnpm test:browser
+PLAYWRIGHT_CHANNEL=chrome pnpm verify
 ```
 
-Unit coverage includes exact decimal boundaries, noon and midnight, re-sampling after clock changes, invalid inputs, Kyiv and New York DST, Lord Howe half-hour transitions, Kathmandu’s quarter-hour offset, São Paulo’s missing midnight, Apia’s skipped date and delayed audio operations. Browser tests cover time zone changes, design selection, offline artwork, preferences, the hand pivot, split-flap rollover, background suspension, sound recovery, focus mode, reduced motion and small screens. The tests use the production build in Chromium. Native installation prompts still require device testing.
+`pnpm verify` runs `pnpm check`, `pnpm test`, `pnpm build` and `pnpm test:browser` in order. The browser tests use the production build. Close any separate Vite preview for this project before running the suite.
+
+Unit coverage includes exact decimal boundaries, noon and midnight, clock changes, invalid inputs, DST and unusual local dates, delayed audio and preference writes. Browser tests cover all ten designs offline, simultaneous tab edits, service worker updates, high contrast, keyboard navigation, hand position, split-flap rollover, sleep and recovery, reduced motion and small screens. Native installation prompts still require device testing.
 
 ## Project layout
 
@@ -102,6 +104,7 @@ src/lib/settings.ts                 Validated, versioned persistence
 src/styles/                         Layout, themes and animation
 tests/                              Production browser checks
 scripts/generate-icons.py           Reproducible PWA icon assets
+scripts/package-release.py          Static ZIP and SHA-256 checksum
 ```
 
 The first release uses the installed PWA for desktop. A Tauri shell, astronomical/fixed SI-day modes, and sidereal time can be evaluated later. Deployment provider and project license remain undecided.

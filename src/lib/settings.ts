@@ -13,6 +13,7 @@ export type Settings = {
   appearance: 'light' | 'dark' | 'system';
   motion: 'smooth' | 'stepped';
   sound: boolean;
+  focusShortcut: boolean;
   mascot: boolean;
   conventional: boolean;
   metric: boolean;
@@ -22,14 +23,16 @@ export const defaults: Settings = {
   design: defaultDesign.id, layout: defaultDesign.layout, display: defaultDesign.display,
   keepLayout: false, reference: true,
   mode: 'classic', zone: 'local', palette: 'terracotta', appearance: 'light',
-  motion: 'smooth', sound: false, mascot: true, conventional: true, metric: true
+  motion: 'smooth', sound: false, focusShortcut: true, mascot: true, conventional: true, metric: true
 };
 
-const key = 'd10.settings.v1';
+const legacyKey = 'd10.settings.v1';
+const prefix = 'd10.settings.v2.';
 
-export function selectDesign(settings: Settings, id: DesignId, keepLayout = settings.keepLayout): Settings {
-  const { layout, display } = keepLayout ? settings : designFor(id);
-  return { ...settings, design: id, layout, display };
+export function designChanges(id: DesignId, keepLayout = false): Partial<Settings> {
+  if (keepLayout) return { design: id };
+  const { layout, display } = designFor(id);
+  return { design: id, layout, display };
 }
 
 function validZone(value: unknown): value is string {
@@ -43,16 +46,18 @@ function validZone(value: unknown): value is string {
   }
 }
 
-export function loadSettings(): Settings {
-  const result = { ...defaults };
-  let raw: Record<string, unknown>;
+function readValue(key: string): unknown {
+  const value = localStorage.getItem(key);
+  if (value == null) return undefined;
   try {
-    raw = JSON.parse(localStorage.getItem(key) ?? '{}');
+    return JSON.parse(value);
   } catch {
-    return result;
+    return undefined;
   }
-  if (!raw || typeof raw !== 'object') return result;
+}
 
+function validate(raw: Record<string, unknown>): Settings {
+  const result = { ...defaults };
   const design = designFor(raw.design);
   result.design = design.id;
   result.layout = layouts.find(l => l.id === raw.layout)?.id ?? design.layout;
@@ -66,7 +71,7 @@ export function loadSettings(): Settings {
   if (raw.appearance === 'light' || raw.appearance === 'dark' || raw.appearance === 'system') {
     result.appearance = raw.appearance;
   }
-  for (const name of ['sound', 'mascot', 'conventional', 'metric', 'keepLayout', 'reference'] as const) {
+  for (const name of ['sound', 'focusShortcut', 'mascot', 'conventional', 'metric', 'keepLayout', 'reference'] as const) {
     if (typeof raw[name] === 'boolean') result[name] = raw[name];
   }
   // The first release used one switch for both the readout and the dial ring.
@@ -74,10 +79,50 @@ export function loadSettings(): Settings {
   return result;
 }
 
-export function saveSettings(settings: Settings): void {
+export function loadSettings(): Settings {
   try {
-    localStorage.setItem(key, JSON.stringify(settings));
+    // Keep the original snapshot as a fallback for upgrades. Resolve its old
+    // design and ring defaults before applying independent edits.
+    const legacy = readValue(legacyKey);
+    const base = legacy && typeof legacy === 'object' ? validate(legacy as Record<string, unknown>) : defaults;
+    const fields: Record<string, unknown> = { ...base };
+    for (const name of Object.keys(defaults)) {
+      const value = readValue(prefix + name);
+      if (typeof value === typeof fields[name]) fields[name] = value;
+    }
+    return validate(fields);
   } catch {
-    // Keep using the current session's settings when storage is unavailable.
+    return { ...defaults };
   }
+}
+
+export function saveSettings(changes: Partial<Settings>): boolean {
+  try {
+    // Separate keys prevent simultaneous edits in different tabs from
+    // overwriting unrelated preferences, even before storage events arrive.
+    for (const [name, value] of Object.entries(changes)) {
+      localStorage.setItem(prefix + name, JSON.stringify(value));
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function createSettingsSync(apply: (changes: Partial<Settings>) => void) {
+  let sessionOnly = false;
+
+  function refresh(event?: StorageEvent) {
+    if (sessionOnly) return;
+    if (event?.key != null && event.key !== legacyKey && !event.key.startsWith(prefix)) return;
+    // A queued storage event can be older than a write in another tab.
+    apply(loadSettings());
+  }
+
+  function change(changes: Partial<Settings>) {
+    if (!sessionOnly && !saveSettings(changes)) sessionOnly = true;
+    apply(sessionOnly ? changes : loadSettings());
+  }
+
+  return { change, refresh };
 }

@@ -1,6 +1,6 @@
 {
   "name": "d10-dial",
-  "version": "0.1.0",
+  "version": "0.1.0-beta.1",
   "private": true,
   "type": "module",
   "packageManager": "pnpm@10.28.2",
@@ -13,7 +13,9 @@
     "preview": "vite preview --host 127.0.0.1",
     "check": "svelte-check --tsconfig ./tsconfig.json",
     "test": "vitest run",
-    "test:browser": "playwright test"
+    "test:browser": "playwright test",
+    "verify": "pnpm check && pnpm test && pnpm build && pnpm test:browser",
+    "package:release": "pnpm verify && python3 scripts/package-release.py"
   },
   "dependencies": {
     "svelte": "^5.56.1",
@@ -26,8 +28,13 @@
     "@types/node": "^24.12.4",
     "svelte-check": "^4.5.0",
     "typescript": "^6.0.3",
-    "vite": "^8.0.16",
+    "vite": "^8.4.6",
     "vite-plugin-pwa": "^1.2.0",
     "vitest": "^4.1.8"
+  },
+  "pnpm": {
+    "overrides": {
+      "workbox-build@7.4.1>glob": "15.0.16"
+    }
   }
 }

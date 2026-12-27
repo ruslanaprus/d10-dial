@@ -39,7 +39,7 @@
   #unfocus { top: 12px; right: var(--gutter); }
   #demo { bottom: calc(10px + env(safe-area-inset-bottom)); }
   #scene {
-    height: max(628px, calc(100svh - var(--top)));
+    height: max(628px, var(--scene-height));
     padding: 0 var(--gutter) max(10px, env(safe-area-inset-bottom));
   }
   #scene.split { display: flex; flex-direction: column; gap: 0; }
@@ -243,14 +243,14 @@
 @media (max-height: 735px) and (max-width: 559px) {
   .clock-app { --top: 108px; }
   #tools { padding: 0 var(--gutter) 7px; gap: 0; }
-  #scene { height: max(460px, calc(100svh - var(--top))); }
+  #scene { height: max(460px, var(--scene-height)); }
   #scene .stamp .city { min-height: 36px; }
   .details .stamp { margin-top: 1.7cqh; }
 }
 
 @media (orientation: landscape) and (max-height: 540px) and (min-width: 560px) {
   .clock-app { --top: 66px; }
-  #scene { height: calc(100svh - var(--top)); min-height: 315px; }
+  #scene { height: var(--scene-height); min-height: 315px; }
   .central .stats { width: min(80cqw, 170cqh); }
   .central .stats strong, [data-design="09"] .central .stats strong { font-size: min(4cqw, 5cqh); }
   [data-display=both] .central-dial { width: min(50cqh, 58cqw); }
