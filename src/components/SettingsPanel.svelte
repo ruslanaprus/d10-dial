@@ -6,9 +6,10 @@
   import { displayZone, resolveZone } from '../lib/time';
 
   let {
-    panel, settings = $bindable(), systemReduced, installed, offlineReady, onSound, onInstall, close
+    panel, docked, settings = $bindable(), systemReduced, installed, offlineReady, onSound, onInstall, close
   }: {
     panel: Panel;
+    docked: boolean;
     settings: Settings;
     systemReduced: boolean;
     installed: boolean;
@@ -39,8 +40,7 @@
 
   function chooseDesign(id: DesignId) {
     settings = selectDesign(settings, id);
-    // Close when the drawer covers the preview.
-    if (matchMedia('(max-width: 1149px)').matches) close();
+    if (!docked) close();
   }
 
   function resetDesign() {
@@ -79,7 +79,7 @@
       {#each designs as design (design.id)}
         <button class="tile" aria-pressed={settings.design === design.id} onclick={() => chooseDesign(design.id)}>
           <img alt="" src={images['../assets/designs/' + design.id + '.webp']} width="348" height="232" />
-          <span><small>{design.id}</small> {design.name}</span>
+          <span>{design.name}</span>
           <i><Icon name="check" size={17} /></i>
         </button>
       {/each}

@@ -9,7 +9,7 @@
 }
 body { margin: 0; }
 :root[data-theme="dark"] { color-scheme: dark; }
-:root:has(dialog[open]) { overflow: hidden; }
+:root:has(dialog:modal) { overflow: hidden; }
 .clock-app {
   --bg: #f5f3eb;
   --ink: #202827;
@@ -94,6 +94,7 @@ button:disabled { opacity: .6; cursor: default; }
   flex: none;
   display: grid;
   grid-template-columns: 1fr auto 1fr;
+  column-gap: 8px;
   align-items: center;
   position: relative;
   z-index: 2;
@@ -115,8 +116,8 @@ button:disabled { opacity: .6; cursor: default; }
   border-radius: var(--rounding);
 }
 .control, .city { padding: 0 1.12em; min-height: 44px; border: 1px solid var(--rule); }
-#design { border-color: transparent; padding-inline: .7em; }
-#design > svg:first-child { color: var(--accent); }
+#design { flex-shrink: 1; padding-inline: 1em; line-height: 1.15; }
+#tools button.control[aria-expanded=true] { background-color: var(--fog); border-color: var(--ink); }
 #focus, #settings { width: 44px; padding: 0; }
 .segments { display: flex; padding: 4px; background: var(--fog); border: 1px solid var(--rule); gap: 2px; }
 .segments button, .choices button {
@@ -154,23 +155,23 @@ button:disabled { opacity: .6; cursor: default; }
 .clock-app.quiet #tools { visibility: hidden; }
 .clock-app.quiet #tools::after { display: none; }
 
-@media (min-width: 1150px) {
-  .clock-app.open { --room: calc(100vw - var(--panel)); --gutter: min(3.4vw, 56px); }
-  .clock-app.open #drawer::backdrop { background: transparent; }
-}
+.clock-app.docked { --room: calc(100vw - var(--panel)); --gutter: min(3.4vw, 56px); }
 
 @container page (max-width: 1050px) {
   #tools { padding-inline: 3.1cqw; }
   .segments button { min-width: 76px; }
   .segments svg { display: none; }
-  #design span { max-width: 14cqw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #design { padding-inline: .7em; }
   #scene:not(.grid, .solo) { column-gap: 2cqw; }
 }
 
 @container page (max-width: 920px) {
-  #design span, #layout span { display: none; }
-  #layout { width: 44px; padding: 0; }
   .stamp { font-size: 14px; gap: .6em; }
+}
+
+@container page (max-width: 759px) {
+  #layout span { display: none; }
+  #layout { width: 44px; padding: 0; }
 }
 
 @media (prefers-reduced-motion: no-preference) {

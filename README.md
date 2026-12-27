@@ -22,20 +22,20 @@ Open the printed localhost URL. Select **Clock settings → Install app** for in
 
 ## Using D10
 
-Choose the design name beside **D10** to open the selector. Paper Dial is the default. On a wide screen the clock previews your selection alongside the drawer. On a phone, choosing a design closes the drawer.
+Choose the design name beside **D10** to open the selector. Paper Dial is the default. On wide screens you can switch directly between **Design**, **Layout** and **Clock settings** while previewing the clock. On a phone, choosing a design closes the drawer.
 
 | Design | Default layout | Default display |
 | --- | --- | --- |
-| 03 Paper Dial | Clock left | Both |
-| 14 Hundred Dots | Day dots | Both |
-| 09 Blueprint | Centred | Both |
-| 10 Split Flap | Centred | Digital |
-| 06 Orbit | Clock left | Both |
-| 18 Deco | Clock left | Both |
-| 07 Sunroom | Clock left | Both |
-| 13 Bauhaus | Clock left | Both |
-| 19 Plum Blossom | Clock right | Both |
-| 02 Terminal | Clock right | Both |
+| Paper Dial | Clock left | Both |
+| Hundred Dots | Day dots | Both |
+| Blueprint | Centred | Both |
+| Split Flap | Centred | Digital |
+| Orbit | Clock left | Both |
+| Deco | Clock left | Both |
+| Sunroom | Clock left | Both |
+| Bauhaus | Clock left | Both |
+| Plum Blossom | Clock right | Both |
+| Terminal | Clock right | Both |
 
 - **Dial**, **Both** and **Digital** set the clock display independently of the layout.
 - **Layout** changes the arrangement, inner 24-hour ring and cat. Left and right stack in opposite orders on a phone. Each dot in Day dots represents 1% of the day.

@@ -23,16 +23,7 @@
   #tools .segments button svg { display: block; width: 17px; }
   #tools .control, #tools #focus { min-height: 42px; }
   #tools #focus, #tools #settings { width: 42px; padding: 0; }
-  #tools #design { min-width: 0; flex-shrink: 1; font-size: 14px; padding: 0 .35em; gap: 6px; }
-  #tools #design > svg:first-child { display: none; }
-  #tools #design span {
-    display: inline-block;
-    max-width: none;
-    min-width: 0;
-    line-height: 1.14;
-    text-align: left;
-    white-space: normal;
-  }
+  #tools #design { font-size: 14px; padding-inline: .6em; }
   .layouts button > .wide-label { display: none; }
   .layouts button > .stacked-label { display: flex; }
   .sketch.left, .sketch.right { flex-direction: column; gap: 5px; }
@@ -241,6 +232,7 @@
 
 @media (max-width: 380px) {
   #tools #design { font-size: 13px; }
+  [data-design="07"] #tools .wordmark { font-size: 25px; }
   #tools .wordmark .sun-mark, #tools .wordmark svg { display: none; }
   #tools .segments button { font-size: 13px; }
   #tools .segments button svg { display: none; }

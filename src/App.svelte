@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount, tick, untrack } from 'svelte';
+  import { MediaQuery } from 'svelte/reactivity';
   import { registerSW } from 'virtual:pwa-register';
   import ClockScene from './components/ClockScene.svelte';
   import DisplaySwitch from './components/DisplaySwitch.svelte';
@@ -23,7 +24,11 @@
   let offlineReady = $state(false);
   let updateReady = $state(false);
   let focused = $state(false);
-  let modal = $state<Panel | null>(null);
+  const wideScreen = new MediaQuery('(min-width: 1150px)');
+  let activePanel = $state<Panel | null>(null);
+  const drawerOpen = $derived(activePanel !== null);
+  const docked = $derived(drawerOpen && wideScreen.current);
+  let panelTrigger: HTMLButtonElement | undefined;
   let previewStart = $state<number | null>(null);
   let app: HTMLDivElement;
   let dialog: HTMLDialogElement;
@@ -89,13 +94,34 @@
   });
 
   $effect(() => {
-    if (modal && !dialog.open) dialog.showModal();
-    else if (!modal && dialog.open) dialog.close();
+    if (!drawerOpen) return;
+    // Only the compact overlay should make the rest of the page inert.
+    if (docked) dialog.show();
+    else dialog.showModal();
+    return () => dialog.close();
   });
 
-  function openPanel(panel: Panel) {
+  async function togglePanel(panel: Panel, trigger: HTMLButtonElement) {
     previewStart = null;
-    modal = panel;
+    if (activePanel === panel) {
+      closePanel();
+      return;
+    }
+    panelTrigger = trigger;
+    activePanel = panel;
+    await tick();
+    dialog.querySelector<HTMLButtonElement>('#close')?.focus({ preventScroll: true });
+  }
+
+  function closePanel() {
+    if (docked) panelTrigger?.focus({ preventScroll: true });
+    activePanel = null;
+  }
+
+  function dismissOutside(event: MouseEvent) {
+    const target = event.target;
+    if (!docked || !(target instanceof Element) || dialog.contains(target)) return;
+    if (!target.closest('[aria-controls="drawer"]')) activePanel = null;
   }
 
   function changeDisplay(display: Display) {
@@ -115,7 +141,11 @@
   }
 
   function handleKey(event: KeyboardEvent) {
-    if (dialog.open || event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || event.repeat) return;
+    if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || event.repeat) return;
+    if (drawerOpen) {
+      if (docked && event.key === 'Escape') closePanel();
+      return;
+    }
     if (event.key === 'Escape' && previewStart !== null) previewStart = null;
     else if ((event.key === 'Escape' && focused) || event.key.toLowerCase() === 'f') void toggleFocus();
   }
@@ -144,7 +174,7 @@
     } catch { settings.sound = false; }
   }
   async function install() {
-    if (!installEvent) { modal = 'install'; return; }
+    if (!installEvent) { activePanel = 'install'; return; }
     await installEvent.prompt();
     const choice = await installEvent.userChoice;
     if (choice.outcome === 'accepted') installed = true;
@@ -165,7 +195,7 @@
     updateInstalled();
 
     const beforeInstall = (event: Event) => { event.preventDefault(); installEvent = event as InstallEvent; };
-    const didInstall = () => { installed = true; installEvent = null; modal = null; };
+    const didInstall = () => { installed = true; installEvent = null; activePanel = null; };
     window.addEventListener('beforeinstallprompt', beforeInstall);
     window.addEventListener('appinstalled', didInstall);
     reduced.addEventListener('change', preferences);
@@ -188,11 +218,11 @@
   });
 </script>
 
-<svelte:document onvisibilitychange={visibilityChanged} onkeydown={handleKey} />
+<svelte:document onvisibilitychange={visibilityChanged} onkeydown={handleKey} onclickcapture={dismissOutside} />
 
 <div class="clock-app" bind:this={app} data-design={design.id} data-layout={settings.layout}
   data-display={settings.display} class:no-cat={!settings.mascot} class:quiet={focused}
-  class:open={modal !== null} class:playing={previewStart !== null}
+  class:docked class:playing={previewStart !== null}
   class:demoable={design.id === '10' && settings.display !== 'dial' && !focused}>
   <div id="shell">
     <a class="skip-link" href="#scene">Skip to clock</a>
@@ -217,25 +247,28 @@
           {/if}
         </a>
         <button class="control" id="design" aria-haspopup="dialog" aria-label="Choose a design" aria-describedby="design-name"
-          title={'Choose a design · ' + design.name} onclick={() => openPanel('design')}>
-          <Icon name="palette" size={18} /><span id="design-name">{design.name}</span><Icon name="down" size={15} />
+          aria-controls="drawer" aria-expanded={activePanel === 'design'} title="Choose a design"
+          onclick={event => togglePanel('design', event.currentTarget)}>
+          <span id="design-name">{design.name}</span>
         </button>
       </div>
       <DisplaySwitch display={settings.display} onChange={changeDisplay} />
       <div class="group actions">
         <button class="control" id="layout" aria-haspopup="dialog" aria-label="Layout" title="Layout"
-          onclick={() => openPanel('layout')}>
+          aria-controls="drawer" aria-expanded={activePanel === 'layout'}
+          onclick={event => togglePanel('layout', event.currentTarget)}>
           <Icon name="layout" size={18} /><span>Layout</span>
         </button>
         <button class="control" id="settings" aria-haspopup="dialog" aria-label="Clock settings"
-          title="Clock settings" onclick={() => openPanel('settings')}><Icon name="settings" /></button>
+          aria-controls="drawer" aria-expanded={activePanel === 'settings' || activePanel === 'install'}
+          title="Clock settings" onclick={event => togglePanel('settings', event.currentTarget)}><Icon name="settings" /></button>
         <button class="control" id="focus" aria-label="Enter focus mode" title="Focus mode (F)"
           onclick={toggleFocus}><Icon name="expand" /></button>
       </div>
     </header>
 
     <ClockScene {model} {settings} {smooth} {focused} previewing={previewStart !== null}
-      openZone={() => openPanel('timezone')} {togglePreview} />
+      openZone={trigger => togglePanel('timezone', trigger)} {togglePreview} />
 
     {#if focused}
       <button class="control" id="unfocus" aria-label="Exit focus mode" onclick={toggleFocus}>
@@ -253,12 +286,12 @@
     {/if}
   </div>
 
-  <dialog id="drawer" bind:this={dialog} aria-labelledby="dialog-title" onclose={() => modal = null}
-    onclick={event => { if (event.target === dialog && event.clientX < dialog.getBoundingClientRect().left) modal = null; }}>
-    {#if modal}
-      {#key modal}
-        <SettingsPanel bind:settings panel={modal} {systemReduced} {installed} {offlineReady}
-          onSound={toggleSound} onInstall={install} close={() => modal = null} />
+  <dialog id="drawer" bind:this={dialog} aria-labelledby="dialog-title" oncancel={() => activePanel = null}
+    onclick={event => { if (event.target === dialog && event.clientX < dialog.getBoundingClientRect().left) activePanel = null; }}>
+    {#if activePanel}
+      {#key activePanel}
+        <SettingsPanel bind:settings panel={activePanel} {docked} {systemReduced} {installed} {offlineReady}
+          onSound={toggleSound} onInstall={install} close={closePanel} />
       {/key}
     {/if}
   </dialog>

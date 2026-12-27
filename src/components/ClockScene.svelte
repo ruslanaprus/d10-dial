@@ -12,7 +12,7 @@
     smooth: boolean;
     focused: boolean;
     previewing: boolean;
-    openZone: () => void;
+    openZone: (trigger: HTMLButtonElement) => void;
     togglePreview: () => void;
   } = $props();
 
@@ -60,7 +60,8 @@
 
 {#snippet metadata()}
   <div class="stamp">
-    <button class="city" aria-label="Select timezone" aria-describedby="current-zone" aria-haspopup="dialog" title={zone} onclick={openZone}>
+    <button class="city" aria-label="Select timezone" aria-describedby="current-zone" aria-haspopup="dialog"
+      aria-controls="drawer" title={zone} onclick={event => openZone(event.currentTarget)}>
       <Icon name={design === '07' ? 'pin' : 'globe'} size={18} />
       <span id="current-zone">{zone.split('/').at(-1)}</span>
       <Icon name="down" size={14} />

@@ -1,13 +1,17 @@
 import { expect, test, type Page } from '@playwright/test';
 
-const ids = ['03', '14', '09', '10', '06', '18', '07', '13', '19', '02'];
+const designs = [
+  ['03', 'Paper Dial'], ['14', 'Hundred Dots'], ['09', 'Blueprint'], ['10', 'Split Flap'],
+  ['06', 'Orbit'], ['18', 'Deco'], ['07', 'Sunroom'], ['13', 'Bauhaus'],
+  ['19', 'Plum Blossom'], ['02', 'Terminal']
+] as const;
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 
-async function choose(page: Page, id: string) {
+async function choose(page: Page, name: string) {
   await button(page, 'Choose a design').click();
-  await page.locator('.looks button').filter({ hasText: id }).click();
+  await button(page, name).click();
   if (page.viewportSize()!.width >= 1150) await button(page, 'Done').click();
-  await expect(page.locator('.clock-app')).toHaveAttribute('data-design', id);
+  await expect(button(page, 'Choose a design')).toHaveText(name);
 }
 
 test.use({ timezoneId: 'UTC' });
@@ -19,11 +23,11 @@ test('all ten designs, including their thumbnails and companions, are available 
   await page.reload();
   await button(page, 'Choose a design').click();
   const tiles = page.locator('.looks button');
-  await expect(tiles.locator('small')).toHaveText(ids);
+  await expect(tiles).toHaveText(designs.map(([, name]) => name));
   await tiles.locator('img').evaluateAll(images => Promise.all(images.map(img => (img as HTMLImageElement).decode())));
 
-  for (const id of ids) {
-    await tiles.filter({ hasText: id }).click();
+  for (const [id, name] of designs) {
+    await button(page, name).click();
     const clock = page.locator('.clock-app');
     await expect(clock).toHaveAttribute('data-design', id);
     await expect(clock).toHaveAttribute('data-display', id === '10' ? 'digital' : 'both');
@@ -46,6 +50,64 @@ test('all ten designs, including their thumbnails and companions, are available 
   await expect(page.locator('.pet img')).toBeVisible();
 });
 
+test('switches directly between the design, layout and settings panels', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto('/');
+  const design = button(page, 'Choose a design');
+  const layout = button(page, 'Layout');
+  const settings = button(page, 'Clock settings');
+  const drawer = page.getByRole('dialog');
+
+  await design.click();
+  await drawer.getByRole('button', { name: /Orbit/ }).click();
+  await expect(drawer).toHaveAccessibleName('Design');
+  await expect(design).toHaveText('Orbit');
+  await expect(design.locator('svg')).toHaveCount(0);
+  await expect(design.locator('span')).toBeVisible();
+
+  await layout.click();
+  await expect(drawer).toHaveAccessibleName('Layout');
+  await expect(design).toHaveAttribute('aria-expanded', 'false');
+  await expect(layout).toHaveAttribute('aria-expanded', 'true');
+  await button(page, 'Clock right').click();
+  await design.click();
+  await expect(drawer.getByRole('button', { name: /Orbit/ })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('.clock-app')).toHaveAttribute('data-layout', 'right');
+
+  await settings.click();
+  await expect(drawer).toHaveAccessibleName('Clock settings');
+  await page.keyboard.press('Escape');
+  await expect(drawer).toBeHidden();
+  await expect(settings).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(drawer).toBeVisible();
+  await page.locator('.decimal-dial').click();
+  await expect(drawer).toBeHidden();
+});
+
+test('an open panel adapts between an overlay and a side panel', async ({ page }) => {
+  await page.setViewportSize({ width: 844, height: 390 });
+  await page.goto('/');
+  const design = button(page, 'Choose a design');
+  const drawer = page.getByRole('dialog');
+  await expect(design.locator('span')).toBeVisible();
+  await design.click();
+  await expect(page.locator('dialog:modal')).toBeVisible();
+
+  await page.setViewportSize({ width: 1150, height: 800 });
+  await expect(page.locator('dialog:modal')).toHaveCount(0);
+  await expect(drawer).toHaveAccessibleName('Design');
+  await button(page, 'Layout').click();
+  await expect(drawer).toHaveAccessibleName('Layout');
+  await design.click();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.locator('dialog:modal')).toBeVisible();
+  await drawer.getByRole('button', { name: /Hundred Dots/ }).click();
+  await expect(drawer).toBeHidden();
+  await expect(design).toHaveText('Hundred Dots');
+  await expect(design).toBeFocused();
+});
+
 test('a design can keep a custom layout, display and cat preference across reloads', async ({ page }) => {
   await page.clock.setFixedTime(new Date('2026-01-01T12:00:00Z'));
   await page.goto('/');
@@ -60,7 +122,7 @@ test('a design can keep a custom layout, display and cat preference across reloa
   await expect(page.locator('.dots-head')).toContainText('50.0%');
   await button(page, 'Choose a design').click();
   await page.getByRole('switch', { name: 'Keep layout and view' }).click();
-  await page.locator('.tile').filter({ hasText: 'Orbit' }).click();
+  await button(page, 'Orbit').click();
   await button(page, 'Done').click();
   await page.reload();
   const app = page.locator('.clock-app');
@@ -106,7 +168,7 @@ test('only changed cards flip, including all five at a decimal hour, while the c
   await page.clock.install({ time: start - 10_000 });
   await page.clock.pauseAt(start);
   await page.goto('/');
-  await choose(page, '10');
+  await choose(page, 'Split Flap');
   const digits = page.locator('.digital-readout');
   await expect(digits).toHaveAccessibleName('Decimal time 6:99:98');
   const cat = page.locator('.napping-tabby');
@@ -141,7 +203,7 @@ test('the split-flap preview ends automatically and restores the selected live t
   await button(page, 'Select timezone').click();
   await page.getByLabel('Timezone', { exact: true }).selectOption('Asia/Tokyo');
   await button(page, 'Use this timezone').click();
-  await choose(page, '10');
+  await choose(page, 'Split Flap');
   await button(page, 'Try hour change').click();
   const digits = page.locator('.digital-readout');
   await expect(digits).toHaveAccessibleName('Decimal time 6:99:98');
@@ -163,8 +225,8 @@ test('the split-flap preview ends automatically and restores the selected live t
 test('mobile design selection closes the drawer and preserves usable clock controls', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 });
   await page.goto('/');
-  for (const id of ids) {
-    await choose(page, id);
+  for (const [, name] of designs) {
+    await choose(page, name);
     await expect(page.getByRole('dialog')).toBeHidden();
     await expect(button(page, 'Enter focus mode')).toBeInViewport({ ratio: 1 });
     await expect(button(page, 'Select timezone')).toBeInViewport();

@@ -364,7 +364,6 @@
   background: none;
   font-weight: 750;
 }
-[data-design="07"] #tools #design { border-color: transparent; }
 [data-design="07"] .segments button, [data-design="07"] .stamp { font-weight: 750; }
 [data-design="07"] .pet { isolation: isolate; }
 [data-design="07"] .sun {
