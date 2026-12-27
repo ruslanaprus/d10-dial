@@ -17,7 +17,7 @@ async function choose(page: Page, name: string) {
 test.use({ timezoneId: 'UTC' });
 
 test('all ten designs, including their thumbnails and companions, are available offline', async ({ page, context }) => {
-  await page.goto('/');
+  await page.goto('./');
   await page.evaluate(() => navigator.serviceWorker.ready);
   await context.setOffline(true);
   await page.reload();
@@ -52,7 +52,7 @@ test('all ten designs, including their thumbnails and companions, are available 
 
 test('switches directly between the design, layout and settings panels', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
-  await page.goto('/');
+  await page.goto('./');
   const design = button(page, /, choose a design$/);
   const layout = button(page, 'Layout');
   const settings = button(page, 'Clock settings');
@@ -87,7 +87,7 @@ test('switches directly between the design, layout and settings panels', async (
 
 test('an open panel adapts between an overlay and a side panel', async ({ page }) => {
   await page.setViewportSize({ width: 844, height: 390 });
-  await page.goto('/');
+  await page.goto('./');
   const design = button(page, /, choose a design$/);
   const drawer = page.getByRole('dialog');
   await expect(design.locator('span')).toBeVisible();
@@ -110,7 +110,7 @@ test('an open panel adapts between an overlay and a side panel', async ({ page }
 
 test('a design can keep a custom layout, display and cat preference across reloads', async ({ page }) => {
   await page.clock.setFixedTime(new Date('2026-01-01T12:00:00Z'));
-  await page.goto('/');
+  await page.goto('./');
   await button(page, 'Layout').click();
   await button(page, 'Day dots').click();
   await page.getByRole('dialog').getByRole('button', { name: 'Dial', exact: true }).click();
@@ -145,7 +145,7 @@ test('a design can keep a custom layout, display and cat preference across reloa
 
 test('three hands pivot on the dial centre in smooth and stepped modes', async ({ page }) => {
   await page.clock.setFixedTime(new Date('2026-12-27T15:04:58.080Z'));
-  await page.goto('/');
+  await page.goto('./');
   const dial = page.locator('.decimal-dial');
   for (const reducedMotion of ['no-preference', 'reduce'] as const) {
     await page.emulateMedia({ reducedMotion });
@@ -167,7 +167,7 @@ test('only changed cards flip, including all five at a decimal hour, while the c
   const start = Date.UTC(2026, 0, 1) + 69_998 * 864;
   await page.clock.install({ time: start - 10_000 });
   await page.clock.pauseAt(start);
-  await page.goto('/');
+  await page.goto('./');
   await choose(page, 'Split Flap');
   const digits = page.locator('.digital-readout');
   await expect(digits).toHaveAccessibleName('Decimal time 6:99:98');
@@ -199,7 +199,7 @@ test('only changed cards flip, including all five at a decimal hour, while the c
 test('freezing stops a split-flap preview and restores live time without replaying it', async ({ page }) => {
   await page.clock.install({ time: new Date('2026-01-01T11:59:50Z') });
   await page.clock.pauseAt(new Date('2026-01-01T12:00:00Z'));
-  await page.goto('/');
+  await page.goto('./');
   await choose(page, 'Split Flap');
   await page.addStyleTag({ content: '.turning * { animation-play-state: paused !important; }' });
   await button(page, 'Try hour change').click();
@@ -222,7 +222,7 @@ test('freezing stops a split-flap preview and restores live time without replayi
 test('the split-flap preview ends automatically and restores the selected live time zone', async ({ page }) => {
   await page.clock.install({ time: new Date('2026-01-01T11:59:50Z') });
   await page.clock.pauseAt(new Date('2026-01-01T12:00:00Z'));
-  await page.goto('/');
+  await page.goto('./');
   await button(page, /, select timezone$/).click();
   await page.getByLabel('Timezone', { exact: true }).selectOption('Asia/Tokyo');
   await button(page, 'Use this timezone').click();
@@ -247,7 +247,7 @@ test('the split-flap preview ends automatically and restores the selected live t
 
 test('compact Split Flap shows the full location during the hour change preview', async ({ page }) => {
   await page.setViewportSize({ width: 568, height: 320 });
-  await page.goto('/');
+  await page.goto('./');
   await choose(page, 'Split Flap');
   await button(page, 'Try hour change').click();
   const city = button(page, /, select timezone$/).locator('span');
@@ -257,7 +257,7 @@ test('compact Split Flap shows the full location during the hour change preview'
 
 test('mobile design selection closes the drawer and preserves usable clock controls', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto('/');
+  await page.goto('./');
   for (const [, name] of designs) {
     await choose(page, name);
     await expect(page.getByRole('dialog')).toBeHidden();
@@ -275,7 +275,7 @@ test('mobile design selection closes the drawer and preserves usable clock contr
 
 test('arrangement labels follow the stacking direction when the screen rotates', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('/');
+  await page.goto('./');
   await button(page, 'Layout').click();
   await button(page, 'Clock below').click();
   await button(page, 'Done').click();

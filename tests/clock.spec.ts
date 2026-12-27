@@ -9,7 +9,7 @@ async function setHidden(page: Page, hidden: boolean) {
 
 test('customization persists and timezone changes all readouts', async ({ page }) => {
   await page.clock.setFixedTime(new Date('2026-01-01T12:00:00Z'));
-  await page.goto('/');
+  await page.goto('./');
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   const location = page.getByRole('button', { name: 'Select timezone' });
   await expect(location.locator('svg')).toHaveCount(1);
@@ -33,7 +33,7 @@ test('customization persists and timezone changes all readouts', async ({ page }
 });
 
 test('production app reloads and keeps time fully offline', async ({ page, context }) => {
-  await page.goto('/');
+  await page.goto('./');
   await page.evaluate(() => navigator.serviceWorker.ready);
   await context.setOffline(true);
   await page.reload();
@@ -46,7 +46,7 @@ test('production app reloads and keeps time fully offline', async ({ page, conte
 test('reduced motion, focus mode and small screens remain usable', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('/');
+  await page.goto('./');
   await page.getByRole('button', { name: 'Clock settings' }).click();
   await expect(page.getByRole('switch', { name: 'Smooth motion' })).toBeDisabled();
   await expect(page.getByRole('switch', { name: 'Smooth motion' })).toHaveAttribute('aria-checked', 'false');
@@ -59,7 +59,7 @@ test('reduced motion, focus mode and small screens remain usable', async ({ page
 });
 
 test('Escape dismisses the timezone dialog before leaving focus mode', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('./');
   await page.getByRole('button', { name: 'Enter focus mode' }).click();
   await page.getByRole('button', { name: 'Select timezone' }).click();
   await page.keyboard.press('Escape');
@@ -73,7 +73,7 @@ test.describe('clock synchronization', () => {
   test('pagehide and pageshow pause and restore the clock independently of visibility events', async ({ page }) => {
     await page.clock.install({ time: new Date('2026-01-01T11:59:50Z') });
     await page.clock.pauseAt(new Date('2026-01-01T12:00:00Z'));
-    await page.goto('/');
+    await page.goto('./');
     const digits = page.locator('.digital-readout');
     await expect(digits).toHaveText('5:00:00');
     await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pagehide', { persisted: true })));
@@ -90,7 +90,7 @@ test.describe('clock synchronization', () => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.clock.install({ time: new Date('2025-12-31T23:59:50Z') });
     await page.clock.pauseAt(new Date('2026-01-01T00:00:00Z'));
-    await page.goto('/');
+    await page.goto('./');
     const hands = page.locator('.hand');
     await expect(hands).toHaveCount(3);
     expect(await page.evaluate(() => document.getAnimations().length)).toBe(0);
@@ -112,7 +112,7 @@ test.describe('clock synchronization', () => {
 
   test('smooth hands follow timezone and day length changes and stop for reduced motion', async ({ page }) => {
     await page.clock.setFixedTime(new Date('2026-03-08T16:30:00Z'));
-    await page.goto('/');
+    await page.goto('./');
     const dial = page.locator('.decimal-dial');
     const periods = () => dial.evaluate(el =>
       // Animation engines can return fractional milliseconds for whole-ms timings.
@@ -141,7 +141,7 @@ test.describe('clock synchronization', () => {
 
 test('a hidden clock stays paused on focus and resynchronizes when visible', async ({ page }) => {
   await page.clock.setFixedTime(new Date('2026-01-01T12:00:00Z'));
-  await page.goto('/');
+  await page.goto('./');
   await page.getByRole('button', { name: 'Select timezone' }).click();
   await page.getByLabel('Timezone', { exact: true }).selectOption('Asia/Tokyo');
   await page.getByRole('button', { name: 'Use this timezone' }).click();
@@ -189,7 +189,7 @@ test('sound sleeps with the clock, respects mute and unlocks after a reload', as
   });
   await page.clock.install({ time: new Date('2025-12-31T23:59:50Z') });
   await page.clock.pauseAt(new Date('2026-01-01T00:00:00Z'));
-  await page.goto('/');
+  await page.goto('./');
   const settings = page.getByRole('button', { name: 'Clock settings' });
   const sound = page.getByRole('switch', { name: 'Sound ticks' });
   await settings.click();

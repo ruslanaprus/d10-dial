@@ -1,5 +1,7 @@
 # D10 Dial
 
+[Open the beta on GitHub Pages](https://ruslanaprus.github.io/d10-dial/)
+
 A personal decimal clock with ten interchangeable designs and four layouts. Built with Svelte 5, TypeScript, Vite, SVG, CSS custom properties, and `vite-plugin-pwa`. Browser, phone home screen, and desktop-installed PWA share one small, static application. No backend or account is required.
 
 See the [beta release guide](BETA.md) for packaging, hosting, device checks and rollback.
@@ -107,4 +109,4 @@ scripts/generate-icons.py           Reproducible PWA icon assets
 scripts/package-release.py          Static ZIP and SHA-256 checksum
 ```
 
-The first release uses the installed PWA for desktop. A Tauri shell, astronomical/fixed SI-day modes, and sidereal time can be evaluated later. Deployment provider and project license remain undecided.
+The first release uses the installed PWA for desktop. A Tauri shell, astronomical/fixed SI-day modes, and sidereal time can be evaluated later. The project license remains undecided.
