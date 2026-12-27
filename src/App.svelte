@@ -10,11 +10,11 @@
 
   type InstallEvent = Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: string }> };
   const initialSettings = loadSettings();
-  const initialModel = snapshot(Date.now(), initialSettings.mode, initialSettings.zone);
   let settings = $state(initialSettings);
-  let model = $state(initialModel);
-  let fraction = $state(initialModel.fraction);
-  let systemReduced = $state(false);
+  let model = $state.raw(snapshot(Date.now(), initialSettings.mode, initialSettings.zone));
+  let visible = $state(!document.hidden);
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  let systemReduced = $state(reduced.matches);
   let systemDark = $state(false);
   let offlineReady = $state(false);
   let updateReady = $state(false);
@@ -24,29 +24,61 @@
   let installEvent = $state<InstallEvent | null>(null);
   let installed = $state(false);
   let zoneDraft = $state(initialSettings.zone);
-  let deviceZone = $state(resolveZone());
   let audioContext: AudioContext | undefined;
-  let refresh: () => void = () => {};
   let updateWorker: ((reload?: boolean) => Promise<void>) | undefined;
-  const zones = ['local', ...Intl.supportedValuesOf('timeZone')];
+  const zones = ['local', 'UTC', ...Intl.supportedValuesOf('timeZone')];
   let smooth = $derived(settings.motion === 'smooth' && !systemReduced);
   let dark = $derived(settings.appearance === 'dark' || (settings.appearance === 'system' && systemDark));
-  let zone = $derived(settings.zone === 'local' ? deviceZone : settings.zone);
+  let currentZone = $derived(model.day.zone);
   const displayZone = (value: string) => value.replace(/^Europe\/Kiev$/, 'Europe/Kyiv').replaceAll('_', ' ');
-  let zoneName = $derived(displayZone(zone).split('/').pop() ?? zone);
+  let zoneName = $derived(displayZone(currentZone).split('/').pop() ?? currentZone);
+  let showReference = $derived(
+    settings.conventional && (settings.mode === 'classic' || model.day.duration === 86_400_000)
+  );
   let dayPercent = $derived((model.fraction * 100).toFixed(1));
+  // Display completed seconds so the metric clock never advances before the 24-hour clock.
+  let elapsedSeconds = $derived(Math.floor((model.timestamp - model.day.start) / 1000));
 
   $effect(() => {
     saveSettings(settings);
+  });
+
+  $effect(() => {
     document.documentElement.dataset.palette = settings.palette;
     document.documentElement.dataset.theme = dark ? 'dark' : 'light';
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#222622' : '#f4f1e9');
   });
+
   $effect(() => {
-    // Restart when clock semantics or animation preference changes.
-    void settings.mode; void settings.zone; void smooth;
-    untrack(() => refresh());
+    if (!visible) return;
+    const { mode, zone } = settings;
+    let timer: ReturnType<typeof setTimeout>;
+    let previousSecond: number | undefined;
+
+    function update() {
+      const current = snapshot(Date.now(), mode, zone);
+      if (previousSecond !== undefined && previousSecond !== current.decimalSecond && settings.sound) {
+        tickSound();
+      }
+      previousSecond = current.decimalSecond;
+      model = current;
+      timer = setTimeout(update, Math.ceil(current.nextUpdateMs));
+    }
+
+    function refresh() {
+      clearTimeout(timer);
+      previousSecond = undefined;
+      update();
+    }
+
+    untrack(update);
+    window.addEventListener('focus', refresh);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener('focus', refresh);
+    };
   });
+
   $effect(() => {
     if (modal && dialog && !dialog.open) dialog.showModal();
     else if (!modal && dialog?.open) dialog.close();
@@ -77,79 +109,54 @@
     if (choice.outcome === 'accepted') installed = true;
     installEvent = null;
   }
-  function openZone() { zoneDraft = settings.zone; modal = 'timezone'; }
+  function openZone() {
+    zoneDraft = settings.zone;
+    modal = 'timezone';
+  }
 
   onMount(() => {
-    let timer: ReturnType<typeof setTimeout>;
-    let frame = 0;
-    let previousSecond: number | undefined;
-    const reduced = matchMedia('(prefers-reduced-motion: reduce)');
     const color = matchMedia('(prefers-color-scheme: dark)');
     const standalone = matchMedia('(display-mode: standalone)');
     const preferences = () => {
-      systemReduced = reduced.matches; systemDark = color.matches;
+      systemReduced = reduced.matches;
+      systemDark = color.matches;
+    };
+    const updateInstalled = () => {
       installed = standalone.matches || Boolean((navigator as Navigator & { standalone?: boolean }).standalone);
     };
     preferences();
+    updateInstalled();
 
-    const update = () => {
-      deviceZone = resolveZone();
-      const current = snapshot(Date.now(), settings.mode, settings.zone);
-      if (previousSecond !== undefined && previousSecond !== current.decimalSecond && settings.sound) tickSound();
-      previousSecond = current.decimalSecond;
-      model = current;
-      if (!smooth) fraction = current.decimalSecond / 100_000;
-      timer = setTimeout(update, Math.ceil(current.nextUpdateMs));
-    };
-    const animate = () => {
-      const now = Date.now();
-      // Re-anchor promptly after a device clock adjustment, without accumulating timer drift.
-      if (Math.abs(now - model.timestamp) > 2000) {
-        model = snapshot(now, settings.mode, settings.zone);
-      }
-      fraction = Math.max(0, Math.min(1, model.fraction + (now - model.timestamp) / (model.decimalSecondMs * 100_000)));
-      frame = requestAnimationFrame(animate);
-    };
-    refresh = () => {
-      clearTimeout(timer); cancelAnimationFrame(frame);
-      previousSecond = undefined;
-      if (document.hidden) return;
-      update();
-      fraction = smooth ? model.fraction : model.decimalSecond / 100_000;
-      if (smooth) frame = requestAnimationFrame(animate);
-    };
     const beforeInstall = (event: Event) => { event.preventDefault(); installEvent = event as InstallEvent; };
     const didInstall = () => { installed = true; installEvent = null; modal = null; };
-    const escapeFocus = (event: KeyboardEvent) => { if (event.key === 'Escape' && focused) focused = false; };
-    document.addEventListener('visibilitychange', refresh);
+    const escapeFocus = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !dialog.open) focused = false;
+    };
     document.addEventListener('keydown', escapeFocus);
     window.addEventListener('beforeinstallprompt', beforeInstall);
     window.addEventListener('appinstalled', didInstall);
     reduced.addEventListener('change', preferences);
     color.addEventListener('change', preferences);
-    standalone.addEventListener('change', preferences);
+    standalone.addEventListener('change', updateInstalled);
     updateWorker = registerSW({
       onOfflineReady() { offlineReady = true; },
       onNeedRefresh() { updateReady = true; }
     });
     // A returning controlled page already has a cached application shell.
     if (navigator.serviceWorker?.controller) offlineReady = true;
-    refresh();
     return () => {
-      clearTimeout(timer); cancelAnimationFrame(frame);
-      document.removeEventListener('visibilitychange', refresh);
       document.removeEventListener('keydown', escapeFocus);
       window.removeEventListener('beforeinstallprompt', beforeInstall);
       window.removeEventListener('appinstalled', didInstall);
       reduced.removeEventListener('change', preferences);
       color.removeEventListener('change', preferences);
-      standalone.removeEventListener('change', preferences);
+      standalone.removeEventListener('change', updateInstalled);
       void audioContext?.close();
     };
   });
 </script>
 
-<svelte:window onfocus={() => refresh()} />
+<svelte:document onvisibilitychange={() => visible = !document.hidden} />
 
 <div class="app-shell" class:focus-mode={focused}>
   <a class="skip-link" href="#clock">Skip to clock</a>
@@ -167,7 +174,13 @@
       <section class="clock-column" id="clock" aria-label="Your clock">
         <div class="clock-card">
           <div class="clock-toolbar"><span class="eyebrow">THE DECIMAL DIAL</span><div><span class="live-badge"><span class="status-dot"></span>LIVE</span><button class="icon-button focus-button" aria-label={focused ? 'Exit focus mode' : 'Enter focus mode'} aria-pressed={focused} title="Focus mode · Esc to exit" onclick={() => focused = !focused}><Icon name={focused ? 'close' : 'expand'} size={17} /></button></div></div>
-          <DecimalDial {fraction} mascot={settings.mascot} reference={settings.conventional && (settings.mode === 'classic' || model.day.duration === 86_400_000)} mode={settings.mode} />
+          <DecimalDial
+            {model}
+            smooth={smooth && visible}
+            mascot={settings.mascot}
+            reference={showReference}
+            mode={settings.mode}
+          />
           <div class="digital-readout" aria-label={`Decimal time ${model.hour} hours ${model.minute} minutes ${model.second} seconds`}>
             <span>{model.hour}</span><span class="time-separator">:</span><span>{pad(model.minute)}</span><span class="time-separator">:</span><span class="decimal-seconds">{pad(model.second)}</span>
           </div>
@@ -178,8 +191,22 @@
 
         {#if settings.conventional || settings.metric}
           <div class="secondary-readouts">
-            {#if settings.conventional}<div class="readout-card"><div class="readout-card-label"><Icon name="clock" size={15} /><span>24-HOUR TIME</span></div><div class="secondary-time" data-testid="conventional-time">{model.conventional}</div><span class="readout-footnote">The time you know</span></div>{/if}
-            {#if settings.metric}<div class="readout-card"><div class="readout-card-label"><span class="metric-icon">ks</span><span>METRIC TIME</span></div><div class="secondary-time" data-testid="metric-time">{model.kiloseconds.toFixed(3)}<span class="unit">ks</span></div><span class="readout-footnote">Kiloseconds since local midnight</span></div>{/if}
+            {#if settings.conventional}
+              <div class="readout-card">
+                <div class="readout-card-label"><Icon name="clock" size={15} /><span>24-HOUR TIME</span></div>
+                <div class="secondary-time" data-testid="conventional-time">{model.conventional}</div>
+                <span class="readout-footnote">The time you know</span>
+              </div>
+            {/if}
+            {#if settings.metric}
+              <div class="readout-card">
+                <div class="readout-card-label"><span class="metric-icon">ks</span><span>METRIC TIME</span></div>
+                <div class="secondary-time" data-testid="metric-time">
+                  {(elapsedSeconds / 1000).toFixed(3)}<span class="unit">ks</span>
+                </div>
+                <span class="readout-footnote">Kiloseconds since local midnight</span>
+              </div>
+            {/if}
           </div>
         {/if}
       </section>
@@ -192,7 +219,7 @@
   {#if updateReady}<div class="update-toast" role="status">A fresh version is ready.<button onclick={() => updateWorker?.(true)}>Update app<Icon name="arrow" size={14} /></button></div>{/if}
 </div>
 
-<dialog bind:this={dialog} onclose={() => modal = null} onclick={(event) => { if (event.target === dialog) modal = null; }} onkeydown={(event) => { if (event.key === 'Escape') modal = null; }} aria-labelledby="dialog-title">
+<dialog bind:this={dialog} onclose={() => modal = null} onclick={(event) => { if (event.target === dialog) modal = null; }} aria-labelledby="dialog-title">
   <div class="dialog-content">
     <button class="dialog-close icon-button" aria-label="Close dialog" onclick={() => modal = null}><Icon name="close" /></button>
     {#if modal === 'timezone'}

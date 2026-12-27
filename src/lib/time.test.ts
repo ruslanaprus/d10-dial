@@ -36,6 +36,13 @@ describe('decimal time and boundary precision', () => {
     snapshot(noon + 4_321_000, 'classic', 'Asia/Tokyo');
     expect(snapshot(noon, 'classic', 'UTC')).toEqual(first);
   });
+  it('refreshes the cached date at midnight and when changing zones', () => {
+    const instant = at('2026-01-01T14:59:59.999Z');
+    const tokyo = snapshot(instant, 'classic', 'Asia/Tokyo');
+    expect(tokyo.dateLabel).toBe('Thursday, 1 January 2026');
+    expect(snapshot(instant + 1, 'classic', 'Asia/Tokyo').dateLabel).toBe('Friday, 2 January 2026');
+    expect(snapshot(instant + 1, 'classic', 'UTC').dateLabel).toBe(tokyo.dateLabel);
+  });
   it('schedules the nearest actual boundary', () => {
     const value = snapshot(at('2026-01-01T00:00:00.865Z'), 'classic', 'UTC');
     expect(value.nextUpdateMs).toBe(135); // Conventional time changes before the next decimal second.

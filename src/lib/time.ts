@@ -1,30 +1,40 @@
 export type TimeMode = 'classic' | 'civil';
 export type DayBounds = { start: number; end: number; duration: number };
+type CalendarDay = DayBounds & { zone: string; dateLabel: string };
 export type ClockSnapshot = {
-  timestamp: number; fraction: number; decimalSecond: number;
-  hour: number; minute: number; second: number;
-  conventional: string; kiloseconds: number; day: DayBounds;
-  decimalSecondMs: number; nextUpdateMs: number; dateLabel: string;
+  timestamp: number;
+  elapsedMs: number;
+  fraction: number;
+  decimalSecond: number;
+  hour: number;
+  minute: number;
+  second: number;
+  conventional: string;
+  kiloseconds: number;
+  day: CalendarDay;
+  decimalSecondMs: number;
+  nextUpdateMs: number;
+  dateLabel: string;
 };
 
 const DAY = 86_400_000;
-const formatters = new Map<string, Intl.DateTimeFormat>();
-let cachedDay: (DayBounds & { zone: string }) | undefined;
+let cachedDay: CalendarDay | undefined;
+let cachedFormatter: { zone: string; formatter: Intl.DateTimeFormat } | undefined;
 
 export function resolveZone(zone = 'local'): string {
   return zone === 'local' ? Intl.DateTimeFormat().resolvedOptions().timeZone : zone;
 }
 
 function parts(timestamp: number, zone: string) {
-  let formatter = formatters.get(zone);
-  if (!formatter) {
-    formatter = new Intl.DateTimeFormat('en-GB-u-ca-iso8601-nu-latn', {
+  if (cachedFormatter?.zone !== zone) {
+    const formatter = new Intl.DateTimeFormat('en-GB-u-ca-iso8601-nu-latn', {
       timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit',
       hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23'
     });
-    formatters.set(zone, formatter);
+    cachedFormatter = { zone, formatter };
   }
-  const p = Object.fromEntries(formatter.formatToParts(timestamp).map(p => [p.type, p.value]));
+  const values = cachedFormatter.formatter.formatToParts(timestamp);
+  const p = Object.fromEntries(values.map(part => [part.type, part.value]));
   return {
     key: Number(p.year) * 10_000 + Number(p.month) * 100 + Number(p.day),
     hour: Number(p.hour), minute: Number(p.minute), second: Number(p.second)
@@ -32,7 +42,7 @@ function parts(timestamp: number, zone: string) {
 }
 
 /** Find actual instants bracketing this date, including missing/repeated midnight. */
-export function getDayBounds(timestamp: number, zone = 'local'): DayBounds {
+export function getDayBounds(timestamp: number, zone = 'local'): CalendarDay {
   if (!Number.isFinite(timestamp) || !Number.isFinite(new Date(timestamp).getTime())) {
     throw new RangeError('Expected a valid timestamp');
   }
@@ -52,7 +62,10 @@ export function getDayBounds(timestamp: number, zone = 'local'): DayBounds {
   };
   const start = boundary(false);
   const end = boundary(true);
-  cachedDay = { start, end, duration: end - start, zone };
+  const dateLabel = new Intl.DateTimeFormat('en-GB', {
+    timeZone: zone, weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'
+  }).format(timestamp);
+  cachedDay = { start, end, duration: end - start, zone, dateLabel };
   return cachedDay;
 }
 
@@ -69,7 +82,10 @@ export function snapshot(timestamp: number, mode: TimeMode = 'classic', zone = '
   const total = elapsed / decimalSecondMs;
   const decimalSecond = Math.min(99_999, Math.max(0, Math.floor(total)));
   return {
-    timestamp, fraction: Math.min(1, Math.max(0, elapsed / duration)), decimalSecond,
+    timestamp,
+    elapsedMs: elapsed,
+    fraction: Math.min(1, Math.max(0, elapsed / duration)),
+    decimalSecond,
     hour: Math.floor(decimalSecond / 10_000),
     minute: Math.floor(decimalSecond / 100) % 100, second: decimalSecond % 100,
     conventional: [p.hour, p.minute, p.second].map(pad).join(':'),
@@ -80,9 +96,7 @@ export function snapshot(timestamp: number, mode: TimeMode = 'classic', zone = '
       (decimalSecond + 1) * decimalSecondMs - elapsed,
       1000 - milliseconds, day.end - timestamp
     )),
-    dateLabel: new Intl.DateTimeFormat('en-GB', {
-      timeZone: resolved, weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'
-    }).format(timestamp)
+    dateLabel: day.dateLabel
   };
 }
 

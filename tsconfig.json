@@ -2,9 +2,10 @@
   "extends": "@tsconfig/svelte/tsconfig.json",
   "compilerOptions": {
     "target": "ES2022", "module": "ESNext", "moduleResolution": "bundler",
+    "noUnusedLocals": true, "noUnusedParameters": true,
     "strict": true, "noUncheckedIndexedAccess": true,
     "verbatimModuleSyntax": true, "isolatedModules": true,
     "types": ["svelte", "vite/client", "node", "vite-plugin-pwa/client"]
   },
-  "include": ["src/**/*.ts", "src/**/*.svelte", "*.config.ts"]
+  "include": ["src/**/*.ts", "src/**/*.svelte", "tests/**/*.ts", "*.config.ts"]
 }

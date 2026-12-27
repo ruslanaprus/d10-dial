@@ -1,8 +1,42 @@
 <script lang="ts">
   import Cat from './Cat.svelte';
-  let { fraction, mascot, reference, mode }: {
-    fraction: number; mascot: boolean; reference: boolean; mode: string;
+  import type { ClockSnapshot, TimeMode } from '../lib/time';
+
+  let { model, smooth, mascot, reference, mode }: {
+    model: ClockSnapshot;
+    smooth: boolean;
+    mascot: boolean;
+    reference: boolean;
+    mode: TimeMode;
   } = $props();
+
+  const secondMs = $derived(model.decimalSecondMs);
+  const steppedSecond = $derived(model.decimalSecond);
+  const maxDriftMs = 32;
+
+  function hand(node: SVGGElement, secondsPerTurn: number) {
+    $effect(() => {
+      if (!smooth) {
+        const turns = (steppedSecond % secondsPerTurn) / secondsPerTurn;
+        node.style.transform = `rotate(${turns}turn)`;
+        return;
+      }
+
+      const animation = node.animate(
+        [{ transform: 'rotate(0turn)' }, { transform: 'rotate(1turn)' }],
+        { duration: secondMs * secondsPerTurn, iterations: Infinity }
+      );
+      // Let the browser interpolate. Correct clock jumps without restarting on every tick.
+      $effect(() => {
+        const elapsed = model.elapsedMs;
+        if (animation.currentTime === null || Math.abs(Number(animation.currentTime) - elapsed) > maxDriftMs) {
+          animation.currentTime = elapsed;
+        }
+      });
+      return () => animation.cancel();
+    });
+  }
+
   const ticks = Array.from({ length: 100 }, (_, i) => i);
   const hours = Array.from({ length: 10 }, (_, i) => i);
   const conventional = Array.from({ length: 24 }, (_, i) => i);
@@ -58,13 +92,13 @@
     {:else}
       <path d="M284 354h32m-23 6h14" stroke="var(--dial-line)" stroke-width="1" />
     {/if}
-    <g transform="rotate({fraction * 360} 300 300)">
+    <g class="hand" use:hand={100_000}>
       <path d="M296.5 317 295 211 300 181 305 211 303.5 317Z" fill="var(--hand)" />
     </g>
-    <g transform="rotate({fraction * 3600} 300 300)">
+    <g class="hand" use:hand={10_000}>
       <path d="M298 326 297.5 151 300 132 302.5 151 302 326Z" fill="var(--hand)" />
     </g>
-    <g transform="rotate({fraction * 360000} 300 300)">
+    <g class="hand" use:hand={100}>
       <line x1="300" y1="339" x2="300" y2="102" stroke="var(--accent)" stroke-width="1.3" />
       <circle cx="300" cy="330" r="6" fill="url(#paper)" stroke="var(--accent)" stroke-width="1.2" />
     </g>
@@ -74,6 +108,7 @@
 </div>
 
 <style>
+  .hand { transform-origin: center; }
   .dial-object { width: min(100%, 570px); margin: 0 auto; filter: drop-shadow(0 13px 15px var(--dial-shadow)); }
   .decimal-dial { display: block; width: 100%; height: auto; }
   .inscription { font: 11px Georgia, serif; fill: var(--ink); }
