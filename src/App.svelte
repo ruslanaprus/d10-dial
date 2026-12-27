@@ -8,6 +8,7 @@
   import Icon from './components/Icon.svelte';
   import { designFor, type Display, type Panel } from './lib/designs';
   import { snapshot } from './lib/time';
+  import { TickAudio } from './lib/tickAudio';
   import { loadSettings, saveSettings } from './lib/settings';
 
   type InstallEvent = Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: string }> };
@@ -34,7 +35,7 @@
   let dialog: HTMLDialogElement;
   let installEvent = $state<InstallEvent | null>(null);
   let installed = $state(false);
-  let audioContext: AudioContext | undefined;
+  const tickAudio = new TickAudio();
   let updateWorker: ((reload?: boolean) => Promise<void>) | undefined;
   const design = $derived(designFor(settings.design));
   const smooth = $derived(settings.motion === 'smooth' && !systemReduced && visible);
@@ -47,6 +48,10 @@
   });
 
   $effect(() => {
+    void tickAudio.setActive(visible && settings.sound);
+  });
+
+  $effect(() => {
     document.documentElement.dataset.palette = settings.palette;
     document.documentElement.dataset.theme = dark ? 'dark' : 'light';
     document.title = 'D10 · ' + design.name;
@@ -55,7 +60,8 @@
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content', background);
   });
 
-  $effect(() => {
+  // Sample the current time before the dial and split-flap animations resume.
+  $effect.pre(() => {
     if (!visible) return;
     const { mode, zone } = settings;
     const start = previewStart;
@@ -63,6 +69,7 @@
     let previousSecond: number | undefined;
 
     function update() {
+      if (!visible) return;
       const elapsed = start === null ? 0 : Math.floor(performance.now() - start);
       if (elapsed >= 6 * previewTickMs) {
         previewStart = null;
@@ -72,7 +79,7 @@
         ? snapshot(Date.now(), mode, zone)
         : snapshot(previewOrigin + elapsed, 'classic', 'Europe/London');
       if (previousSecond !== undefined && previousSecond !== current.decimalSecond && settings.sound) {
-        tickSound();
+        tickAudio.tick();
       }
       previousSecond = current.decimalSecond;
       model = current;
@@ -142,6 +149,7 @@
 
   function handleKey(event: KeyboardEvent) {
     if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || event.repeat) return;
+    unlockSound();
     if (drawerOpen) {
       if (docked && event.key === 'Escape') closePanel();
       return;
@@ -150,29 +158,28 @@
     else if ((event.key === 'Escape' && focused) || event.key.toLowerCase() === 'f') void toggleFocus();
   }
 
-  function visibilityChanged() {
-    visible = !document.hidden;
-    if (!visible) previewStart = null;
+  function pauseClock() {
+    visible = false;
+    previewStart = null;
   }
 
-  function tickSound() {
-    if (!audioContext || audioContext.state !== 'running') return;
-    const oscillator = audioContext.createOscillator();
-    const gain = audioContext.createGain();
-    oscillator.connect(gain); gain.connect(audioContext.destination);
-    oscillator.frequency.value = 1100;
-    gain.gain.setValueAtTime(.022, audioContext.currentTime);
-    gain.gain.exponentialRampToValueAtTime(.001, audioContext.currentTime + .025);
-    oscillator.start(); oscillator.stop(audioContext.currentTime + .03);
+  function syncVisibility() {
+    if (document.hidden) pauseClock();
+    else visible = true;
   }
-  async function toggleSound() {
-    if (settings.sound) { settings.sound = false; return; }
-    try {
-      audioContext ??= new AudioContext();
-      await audioContext.resume();
-      settings.sound = true; tickSound();
-    } catch { settings.sound = false; }
+
+  function unlockSound(feedback = false) {
+    if (!visible || !settings.sound) return;
+    void tickAudio.unlock(feedback).catch(() => {
+      if (visible) settings.sound = false;
+    });
   }
+
+  function toggleSound() {
+    settings.sound = !settings.sound;
+    if (settings.sound) unlockSound(true);
+  }
+
   async function install() {
     if (!installEvent) { activePanel = 'install'; return; }
     await installEvent.prompt();
@@ -198,6 +205,8 @@
     const didInstall = () => { installed = true; installEvent = null; activePanel = null; };
     window.addEventListener('beforeinstallprompt', beforeInstall);
     window.addEventListener('appinstalled', didInstall);
+    document.addEventListener('freeze', pauseClock);
+    document.addEventListener('resume', syncVisibility);
     reduced.addEventListener('change', preferences);
     color.addEventListener('change', preferences);
     standalone.addEventListener('change', updateInstalled);
@@ -210,15 +219,19 @@
     return () => {
       window.removeEventListener('beforeinstallprompt', beforeInstall);
       window.removeEventListener('appinstalled', didInstall);
+      document.removeEventListener('freeze', pauseClock);
+      document.removeEventListener('resume', syncVisibility);
       reduced.removeEventListener('change', preferences);
       color.removeEventListener('change', preferences);
       standalone.removeEventListener('change', updateInstalled);
-      void audioContext?.close();
+      tickAudio.close();
     };
   });
 </script>
 
-<svelte:document onvisibilitychange={visibilityChanged} onkeydown={handleKey} onclickcapture={dismissOutside} />
+<svelte:window onpagehide={pauseClock} onpageshow={syncVisibility} />
+<svelte:document onvisibilitychange={syncVisibility} onkeydown={handleKey}
+  onclickcapture={dismissOutside} onpointerup={() => unlockSound()} />
 
 <div class="clock-app" bind:this={app} data-design={design.id} data-layout={settings.layout}
   data-display={settings.display} class:no-cat={!settings.mascot} class:quiet={focused}

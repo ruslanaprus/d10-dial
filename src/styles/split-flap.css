@@ -407,4 +407,5 @@
 
 @media (orientation: landscape) and (min-width: 560px) and (max-width: 760px) {
   #flip-controls .stamp i, #flip-controls .date-line { display: none; }
+  #flip-controls .city { margin-inline-start: 0; }
 }

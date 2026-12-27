@@ -1,3 +1,12 @@
+/* Keep the shadow behind the SVG so hand movement never invalidates a filter on the whole dial. */
+:where([data-design="03"], [data-design="06"], [data-design="14"] .grid-clock) .face::before {
+  content: "";
+  position: absolute;
+  inset: 4.2%;
+  border-radius: 50%;
+  pointer-events: none;
+}
+
 /* Terminal */
 [data-design="02"] {
   --bg: #282a36;
@@ -105,7 +114,7 @@
 }
 [data-design="03"] .wordmark { font: 500 clamp(36px, 3.7cqw, 68px)/1 var(--book); letter-spacing: -.075em; }
 [data-design="03"] .wordmark b { color: var(--accent); font-weight: inherit; }
-[data-design="03"] .face { filter: drop-shadow(0 8px 8px #69572c13); }
+[data-design="03"] .face::before { inset: 3.45%; box-shadow: 0 8px 16px #69572c13; }
 :is([data-design="03"], [data-design="18"], [data-design="19"]) .digits {
   --digit-width: 30cqw;
   --digit-height: 20cqh;
@@ -211,7 +220,7 @@
   background: radial-gradient(ellipse at 72% 90%, #443252, transparent 48%), radial-gradient(ellipse at 38% 65%, #2c2748, transparent 60%), linear-gradient(#101125, #191b31);
 }
 [data-design="06"] #scenery { background: url('../assets/stars.svg') center / cover no-repeat; opacity: .76; }
-[data-design="06"] .face { filter: drop-shadow(0 0 32px #e7b6ff17); }
+[data-design="06"] .face::before { box-shadow: 0 0 64px #e7b6ff17; }
 [data-design="06"] .details { isolation: isolate; }
 [data-design="06"] .details::before {
   content: "";
@@ -507,7 +516,7 @@
   letter-spacing: 0;
 }
 [data-design="14"] .stats strong { font-weight: 550; }
-[data-design="14"] .grid-clock .face { filter: drop-shadow(0 9px 19px #3f226611); }
+[data-design="14"] .grid-clock .face::before { box-shadow: 0 9px 38px #3f226611; }
 [data-design="14"][data-display=digital] .grid-clock { text-align: left; align-items: flex-start; }
 [data-design="14"][data-display=digital] .grid-clock .number-block { align-items: flex-start; }
 [data-design="14"][data-display=digital] .grid-clock .stats > div { align-items: flex-start; }

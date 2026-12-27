@@ -64,7 +64,6 @@
       aria-controls="drawer" title={zone} onclick={event => openZone(event.currentTarget)}>
       <Icon name={design === '07' ? 'pin' : 'globe'} size={18} />
       <span id="current-zone">{zone.split('/').at(-1)}</span>
-      <Icon name="down" size={14} />
     </button>
     <i></i>
     <time class="date-line" title={model.dateLabel}>

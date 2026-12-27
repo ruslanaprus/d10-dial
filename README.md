@@ -61,9 +61,11 @@ A decimal day contains 100,000 decimal seconds. A classic decimal second is 864 
 
 The scheduler never increments a time counter. Each callback recomputes from `Date.now()` and schedules the next decimal boundary, conventional second, or day boundary. The decimal readout changes at decimal boundaries. The conventional and metric readouts show completed SI seconds. Missed callbacks catch up directly. Optional sound emits one tick for an observed decimal-second change, without replaying missed ticks.
 
-The Web Animations API rotates the three hands between clock updates. Each update checks the animations against wall time and corrects drift over 32 ms. Hidden tabs cancel the animations and timer. Returning to the page immediately samples the clock again. Reduced motion and stepped mode set the hands directly at decimal-second boundaries. A delayed paint catches up at the next clock update.
+The Web Animations API rotates the three hands between clock updates. Each update checks the animations against wall time and corrects drift over 32 ms. Reduced motion and stepped mode set the hands directly at decimal-second boundaries. A delayed paint catches up at the next clock update.
 
-Preferences are validated and saved locally. If storage is unavailable they last for the current session. Sound needs a user gesture to unlock browser audio and may need to be toggled again after reopening the app.
+When the browser hides or freezes the page, D10 stops its timer, cancels hand and card animations, ends any hour-change preview and suspends audio. Once visible again, the clock goes straight to the current time without replaying missed ticks or flips. It keeps running when visible alongside another window.
+
+Preferences are validated and saved locally. If storage is unavailable they last for the current session. With **Sound ticks** enabled, the first tap, click or keypress after reopening the app unlocks browser audio. Muting or resetting preferences suspends audio immediately.
 
 ## Verify
 
@@ -81,12 +83,12 @@ To use an existing Chrome installation, run the following command.
 PLAYWRIGHT_CHANNEL=chrome pnpm test:browser
 ```
 
-Unit coverage includes exact decimal boundaries, noon and midnight, re-sampling after clock changes, invalid inputs, Kyiv and New York DST, Lord Howe half-hour transitions, Kathmandu’s quarter-hour offset, São Paulo’s missing midnight, and Apia’s skipped date. Browser tests cover time zone changes, design selection, offline artwork, preferences, the hand pivot, split-flap rollover, focus mode, reduced motion and small screens. The tests use the production build in Chromium. Native installation prompts still require device testing.
+Unit coverage includes exact decimal boundaries, noon and midnight, re-sampling after clock changes, invalid inputs, Kyiv and New York DST, Lord Howe half-hour transitions, Kathmandu’s quarter-hour offset, São Paulo’s missing midnight, Apia’s skipped date and delayed audio operations. Browser tests cover time zone changes, design selection, offline artwork, preferences, the hand pivot, split-flap rollover, background suspension, sound recovery, focus mode, reduced motion and small screens. The tests use the production build in Chromium. Native installation prompts still require device testing.
 
 ## Project layout
 
 ```text
-src/App.svelte                      Page, scheduler, audio, PWA lifecycle
+src/App.svelte                      Page, scheduler, visibility and PWA lifecycle
 src/components/ClockScene.svelte    Layouts, readouts and day progress
 src/components/DecimalDial.svelte   SVG dial and hand geometry
 src/components/FlapDigit.svelte     One split-flap card
@@ -95,6 +97,7 @@ src/components/SettingsPanel.svelte Design, layout and clock controls
 src/assets/                         Companions and design thumbnails
 src/lib/designs.ts                  Design presets, layouts and displays
 src/lib/time.ts                     Time calculations
+src/lib/tickAudio.ts                Tick sound and audio suspension
 src/lib/settings.ts                 Validated, versioned persistence
 src/styles/                         Layout, themes and animation
 tests/                              Production browser checks

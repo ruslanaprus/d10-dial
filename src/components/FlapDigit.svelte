@@ -7,7 +7,7 @@
   // Only the changing slot needs a temporary pair of hinged faces.
   $effect.pre(() => {
     outgoing = animated && previous !== digit ? previous : undefined;
-    previous = digit;
+    previous = animated ? digit : undefined;
   });
 </script>
 

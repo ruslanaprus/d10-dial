@@ -12,7 +12,6 @@
     clock: 'M12 7v5l3 2m6-2a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z',
     reset: 'M3 4v6h6M3 10a9 9 0 1 1 1 8',
     settings: 'M4 7h16M4 17h16M8 4v6m8 4v6',
-    down: 'M6 9l6 6 6-6',
     both: 'M4 3H20Q22 3 22 5V19Q22 21 20 21H4Q2 21 2 19V5Q2 3 4 3ZM12 3V21',
     digits: 'M3 8l2-2v12m4-10a3 3 0 0 1 6 0c0 4-6 5-6 10h6m3-12h3v4h-2m2 0v7h-3',
     terminal: 'M4 5l7 7-7 7M13 19h7',

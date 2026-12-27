@@ -196,6 +196,29 @@ test('only changed cards flip, including all five at a decimal hour, while the c
   expect(await cat.boundingBox()).toEqual(originalPosition);
 });
 
+test('freezing stops a split-flap preview and restores live time without replaying it', async ({ page }) => {
+  await page.clock.install({ time: new Date('2026-01-01T11:59:50Z') });
+  await page.clock.pauseAt(new Date('2026-01-01T12:00:00Z'));
+  await page.goto('/');
+  await choose(page, 'Split Flap');
+  await page.addStyleTag({ content: '.turning * { animation-play-state: paused !important; }' });
+  await button(page, 'Try hour change').click();
+  await expect(page.locator('.turning')).toHaveCount(5);
+
+  await page.evaluate(() => document.dispatchEvent(new Event('freeze')));
+  await expect(button(page, 'Try hour change')).toBeVisible();
+  await expect(page.locator('.turning')).toHaveCount(0);
+  await page.clock.runFor(864 * 10);
+  const digits = page.locator('.digital-readout');
+  await expect(digits).toHaveAccessibleName('Decimal time 6:99:98');
+
+  await page.evaluate(() => document.dispatchEvent(new Event('resume')));
+  await expect(digits).toHaveAccessibleName('Decimal time 5:00:10');
+  await expect(page.locator('.turning')).toHaveCount(0);
+  await page.clock.runFor(864);
+  await expect(page.locator('.turning')).toHaveCount(1);
+});
+
 test('the split-flap preview ends automatically and restores the selected live time zone', async ({ page }) => {
   await page.clock.install({ time: new Date('2026-01-01T11:59:50Z') });
   await page.clock.pauseAt(new Date('2026-01-01T12:00:00Z'));
@@ -220,6 +243,16 @@ test('the split-flap preview ends automatically and restores the selected live t
   await button(page, 'Both').click();
   await expect(button(page, 'Try hour change')).toBeVisible();
   await expect(page.getByTestId('conventional-time')).toHaveText('21:00:05');
+});
+
+test('compact Split Flap shows the full location during the hour change preview', async ({ page }) => {
+  await page.setViewportSize({ width: 568, height: 320 });
+  await page.goto('/');
+  await choose(page, 'Split Flap');
+  await button(page, 'Try hour change').click();
+  const city = button(page, 'Select timezone').locator('span');
+  await expect(city).toHaveText('London');
+  expect(await city.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
 });
 
 test('mobile design selection closes the drawer and preserves usable clock controls', async ({ page }) => {
